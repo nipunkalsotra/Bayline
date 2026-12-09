@@ -1,0 +1,17 @@
+{
+  "native_records": 761,
+  "exported_records": 307,
+  "stats": {
+    "user": 146,
+    "assistant": 21,
+    "session_note": 3,
+    "tool_use": 137,
+    "tool_result": 136
+  },
+  "redactions": {
+    "REDACTED_PRIVATE_PATH": 82,
+    "REDACTED_PERSONAL_INFORMATION": 3
+  },
+  "first_ts": "2026-12-09T08:27:52.344Z",
+  "last_ts": "2026-12-09T13:46:45.087Z"
+}
