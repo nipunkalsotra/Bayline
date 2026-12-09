@@ -1,0 +1,23 @@
+previews:
+  generation: 'off'
+services:
+  - type: web
+    name: bayline-api
+    runtime: docker
+    plan: free
+    branch: main
+    autoDeployTrigger: 'off'
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: LLM_PROVIDER
+        value: groq
+      - key: LLM_MODEL
+        value: openai/gpt-oss-20b
+      - key: LLM_REASONING_EFFORT
+        value: low
+      - key: LLM_MAX_COMPLETION_TOKENS
+        value: '600'
+      - key: LLM_API_KEY
+        sync: false

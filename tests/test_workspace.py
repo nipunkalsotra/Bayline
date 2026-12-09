@@ -108,6 +108,21 @@ async def test_empty_session_and_expiration(workspace):
     assert (await client.get("/api/tickets", headers=await open_workspace(client))).json() == {"tickets": []}
 
 
+async def test_web_profile_keeps_grading_and_mock_routes_private(workspace):
+    client, _ = workspace
+    assert (await client.post("/process", json={})).status_code == 404
+    assert (await client.post("/admin/reset")).status_code == 404
+    for path in (
+        "/health",
+        "/admin/tickets",
+        "/customer_lookup",
+        "/slot_availability",
+        "/docs",
+        "/openapi.json",
+    ):
+        assert (await client.get(path)).status_code == 404
+
+
 @pytest.mark.parametrize(
     "edit",
     [

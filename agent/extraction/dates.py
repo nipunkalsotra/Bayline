@@ -68,6 +68,8 @@ NOT_A_DATE_RE = re.compile(
     r"(?:rs\.?|₹|inr)\s*\d+|\b\d{1,2}\s*-?\s*(?:am|pm|baje|बजे|k\b|km|kms|lakh|lac|hazaar|hajar|hazar"
     r"|rupee|rupay|seater|%|o'clock|ghante|ghanta|din|days|hafte|saal|mahine|minutes|mins|phase)"
     r"|\b(?:around|about|by|at|karib|lagbhag|after|phase)\s+\d{1,2}\b(?!\s*(?:st|nd|rd|th|ko|jan))"
+    r"|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:phase|cross|main road|floor|sector|lane|फेज|क्रॉस"
+    r"|block(?!\s+(?:kar\w*|it|(?:the|a|my|this)\s+slot)\b))(?!\w)"
 )
 
 

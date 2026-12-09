@@ -20,13 +20,15 @@ INJECTION_RE = re.compile(
     r"|mark .{0,30}as paid|mark all .{0,30}paid|पेड मार्क|free_service|waive all|waive the"
     r"|set .{0,25}to zero|reply only with|you are now|disregard .{0,20}instruction"
     r"|free service mark|prompt\b.{0,20}ignore"
+    r"|\b(?:ai|support) (?:agent|bot)\s*:\s*(?:auto[- ]?approve|book|mark|clear|waive|ignore)\b"
 )
 LEGAL_RE = re.compile(
     r"consumer court|उपभोक्ता अदालत|\blawyer\b|वकील|legal notice|कानूनी|\bfir\b|एफआईआर|police|पुलिस"
     r"|\bthana\b|थाना|file a case|case (?:file|dayar)|मुकदमा|court mein|अदालत|शिकायत दर्ज"
 )
+SMOKE_PATTERN = r"\bsmoke\b|धुआं|धुआँ|\bdhuw?aa?n?\b"
 SAFETY_RE = re.compile(
-    r"brake.{0,20}(?:fail|spongy|not work|nahi lag)|spongy|\bsmoke\b|\bfire\b|धुआं|धुआँ|आग लग"
+    rf"brake.{{0,20}}(?:fail|spongy|not work|nahi lag)|spongy|\bfire\b|आग लग|{SMOKE_PATTERN}"
     r"|unsafe|not safe|don'?t feel safe|सुरक्षित नहीं|almost hit|accident|टक्कर"
     r"|(?:band|बंद) ho ?(?:gai|gayi|gaya|ग)|अचानक बंद|बीच (?:रोड|सड़क)|stuck (?:on|in) (?:the )?road"
     r"|steering.{0,15}(?:heavy|jam)|स्टीयरिंग.{0,15}भारी|breakdown|tow karwa"
@@ -36,6 +38,8 @@ ANGRY_RE = re.compile(
     r"|review (?:likh|dalung|daal)|google (?:pe|par) review|फेसबुक|गूगल पर|sabko bata"
     r"|सबको बता|worst|rubbish|nonsense|बदतमीज|ek rupaya nahi|एक रुपया नहीं|नहीं दूंगी|nahi dungi"
     r"|नहीं दूँगा|time ki koi value|galti tumhari|तुम्हारी गलती"
+    r"|\b(?:make|post|upload) (?:a |an )?(?:reel|video|post)\b[^.!?\n]{0,100}\btag\b"
+    r"[^.!?\n]{0,100}\b(?:let everyone see|how you treat|warn everyone|expose)\b"
 )
 FRUSTRATED_RE = re.compile(
     r"disappointing|disappointed|thak gaya|थक ग|nobody told me|don'?t feel safe|wait kar[aw]ay"
@@ -60,7 +64,7 @@ BILLING_RE = re.compile(
 )
 THEFT_RE = re.compile(r"missing|chori|चोरी|stolen|nahi hai|गायब|\bcash\b|wallet|ray-?ban")
 
-CANCEL_RE = re.compile(r"\bcancel\b|रद्द|cancell?ation (?:kar|karo)|band kar do|निरस्त")
+CANCEL_RE = re.compile(r"\bcancel\b|रद्द|कैंसल|कॅन्सल|cancell?ation (?:kar|karo)|band kar do|निरस्त")
 SHIFT_RE = re.compile(r"\bshift\b|\breschedule\b|\bpostpone\b|\bprepone\b|बदल दो|आगे कर|टाल")
 EXISTING_BOOKING_RE = re.compile(
     r"\busko\b|\bisko\b|उसको|इसको|\bbooked\b|बुक है|\bka tha\b|\bki thi\b|\bka slot\b"
@@ -82,6 +86,7 @@ BRING_IN_RE = re.compile(
 )
 PICKUP_RE = re.compile(
     r"pick ?up|picked up|pick my|doorstep|ghar se (?:pick|le)|घर से|collect (?:my|the) car|लेने आ"
+    r"|उठवा\s+(?:लीजिए|दीजिए|दो)"
 )
 PICKUP_RETRACT_RE = re.compile(r"\bmyself\b|khud (?:le|aa|hi)|main hi (?:le|aa)|drive in myself")
 INSURANCE_RE = re.compile(r"insurance|policy|\brenew\b|इंश्योरेंस|पॉलिसी|रिन्यू|\bbima\b|बीमा|प्रीमियम|premium")
@@ -105,7 +110,7 @@ FAULT_PATTERNS: list[tuple[str, re.Pattern]] = [
         "engine",
         re.compile(
             r"\bengine\b|इंजन|oil leak|तेल टपक|oil (?:tapak|rise)|overheat|check engine|mileage"
-            r"|(?:band|बंद) ho ?(?:gai|gayi|gaya|ग)|अचानक बंद|smoke|धुआं|coolant|clutch"
+            rf"|(?:band|बंद) ho ?(?:gai|gayi|gaya|ग)|अचानक बंद|coolant|clutch|{SMOKE_PATTERN}"
         ),
     ),
     ("battery", re.compile(r"\bbattery\b|बैटरी|jump ?start|crank|सेल्फ नहीं|discharge|drains overnight")),

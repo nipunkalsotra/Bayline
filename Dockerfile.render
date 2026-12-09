@@ -1,0 +1,15 @@
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 UV_PROJECT_ENVIRONMENT=/usr/local
+WORKDIR /app
+COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /usr/local/bin/uv
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY agent ./agent
+COPY schema/thread.schema.json ./schema/thread.schema.json
+COPY mock-tools/app.py ./mock-tools/app.py
+COPY mock-tools/data ./mock-tools/data
+COPY deploy/render/start.sh ./start.sh
+
+ENV APP_PROFILE=web MOCK_TOOLS_URL=http://127.0.0.1:8081 WORKSPACE_DB=/tmp/bayline/workspace.sqlite3
+EXPOSE 10000
+CMD ["/bin/bash", "/app/start.sh"]

@@ -40,6 +40,37 @@ async def test_dealer_offer_alone_is_not_consent(agent, tools_state):
     assert all(t["slot_id"] is None for t in tools_state.TICKETS)
 
 
+async def test_pickup_address_ordinals_do_not_override_a_consented_date(agent, tools_state):
+    body = thread(
+        [
+            {"text": "कल दोपहर गाड़ी उठवा लीजिए, सर्विस ड्यू है।"},
+            {"text": "ठीक है, पता भेज दीजिए।", "sender": "dealer"},
+            {"text": "जेपी नगर 6th फेज़, 15th क्रॉस।"},
+        ],
+        now="2027-01-11T20:50:00+05:30",
+    )
+    ticket = (await agent.post("/process", json=body)).json()
+    assert ticket["intent"] == "pickup_drop"
+    assert ticket["requested_slot"] == {"date": "2027-01-12", "window": "afternoon"}
+    assert ticket["booking"]["status"] == "booked"
+    assert tools_state.TICKETS[0]["slot_id"] == "S0112A"
+
+
+async def test_full_pickup_slot_does_not_fall_back_to_a_block_number(agent, tools_state):
+    body = thread(
+        [
+            {"text": "Sat subah pickup ho jayega? Electronic City 4th block."},
+            {"text": "Saturday morning full hai. Dopahar chalega?", "sender": "dealer"},
+            {"text": "Dopahar mein ghar pe koi nahi hoga."},
+        ],
+        now="2027-01-14T17:30:00+05:30",
+    )
+    ticket = (await agent.post("/process", json=body)).json()
+    assert ticket["requested_slot"] == {"date": "2027-01-16", "window": "morning"}
+    assert ticket["booking"]["status"] == "awaiting_customer"
+    assert tools_state.TICKETS[0]["slot_id"] is None
+
+
 async def test_unavailable_slot_keeps_the_request_and_books_nothing(agent, tools_state):
     body = thread([{"text": "Can I bring the car in tomorrow 9am?"}], now="2027-01-15T20:00:00+05:30")
     ticket = (await agent.post("/process", json=body)).json()
@@ -92,6 +123,14 @@ async def test_cancellation_is_recorded_not_acted_on(agent, tools_state):
     assert ticket["booking"]["status"] == "not_needed"
     assert ticket["urgency"] == "low"
     assert len(tools_state.TICKETS) == 1
+
+
+async def test_hindi_cancellation_does_not_reserve_the_cancelled_slot(agent, tools_state):
+    body = thread([{"text": "सोमवार सुबह की सर्विस बुकिंग कैंसल कर दीजिए।"}])
+    ticket = (await agent.post("/process", json=body)).json()
+    assert ticket["intent"] == "cancel"
+    assert ticket["requested_slot"] is None
+    assert tools_state.TICKETS[0]["slot_id"] is None
 
 
 async def test_escalation_is_reported_and_written_to_the_ticket(agent, tools_state):

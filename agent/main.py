@@ -20,6 +20,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("bayline")
 router = APIRouter()
+grading_router = APIRouter()
 
 
 def config_for(app: FastAPI) -> Settings:
@@ -77,7 +78,7 @@ async def healthz(request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok", "mode": mode}, headers=headers)
 
 
-@router.post("/process", response_model=Ticket, response_model_exclude_none=False)
+@grading_router.post("/process", response_model=Ticket, response_model_exclude_none=False)
 async def process(thread: Thread, request: Request) -> Ticket:
     ticket, trace = await process_thread(
         thread, request.app.state.http, config_for(request.app), request.app.state.adapter
@@ -98,14 +99,22 @@ async def process(thread: Thread, request: Request) -> Ticket:
 def create_app(
     config: Settings | None = None, *, tool_transport: httpx.AsyncBaseTransport | None = None
 ) -> FastAPI:
-    application = FastAPI(title="Bayline service desk agent", version="0.1.0", lifespan=lifespan)
+    web = (config or settings).app_profile == "web"
+    application = FastAPI(
+        title="Bayline service desk agent",
+        version="0.1.0",
+        lifespan=lifespan,
+        openapi_url=None if web else "/openapi.json",
+    )
     application.state.config = config
     application.state.tool_transport = tool_transport
     application.include_router(router)
-    if config_for(application).app_profile == "web":
+    if web:
         from agent.workspace.api import router as workspace_router
 
         application.include_router(workspace_router)
+    else:
+        application.include_router(grading_router)
 
     @application.exception_handler(WorkspaceError)
     async def workspace_error(_request: Request, exc: WorkspaceError) -> JSONResponse:

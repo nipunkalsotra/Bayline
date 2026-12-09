@@ -78,6 +78,15 @@ def test_prices_and_counts_are_not_dates():
     assert request.date is None
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["Service on the 20th main aaunga subah", "Service 20th block kar dijiye subah"],
+)
+def test_address_filter_keeps_dates_before_self_drop_or_booking_verbs(text):
+    request = resolve_requested_slot([text], WEDNESDAY)
+    assert (request.date, request.window) == (date(2027, 1, 20), "morning")
+
+
 def test_deadline_only_counts_when_the_customer_demands_it():
     texts = ["Innova ready hui kya? Driver ko aaj hi bhejna hai lene"]
     assert resolve_deadline(texts, WEDNESDAY) == date(2027, 1, 13)
@@ -128,6 +137,7 @@ def test_unknown_customer_keeps_vehicle_facts_from_the_thread():
         ("The brakes are spongy, I don't feel safe driving it", "safety_risk"),
         ("Chor ho tum log, ek rupaya nahi dungi", "angry"),
         ("Thoda disappointing hai honestly, please dhyan dijiye", "none"),
+        ("I'll post a video and tag your team, great work this week.", "none"),
     ],
 )
 def test_escalation_precedence(text, reason):

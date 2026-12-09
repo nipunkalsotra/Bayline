@@ -1,0 +1,15 @@
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!agent/
+!agent/**/*.py
+!schema/
+!schema/thread.schema.json
+!mock-tools/
+!mock-tools/app.py
+!mock-tools/data/
+!mock-tools/data/*.json
+!deploy/
+!deploy/render/
+!deploy/render/start.sh
