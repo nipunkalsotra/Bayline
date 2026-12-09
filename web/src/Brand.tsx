@@ -3,6 +3,6 @@ import styles from './Brand.module.css'
 
 export function Brand() {
   return <Link className={styles.brand} to="/" aria-label="Bayline home">
-    <span className={styles.mark} aria-hidden="true" />Bayline
+    <img className={styles.mark} src="/brand/bayline-monogram.svg" width="25" height="25" alt="" />Bayline
   </Link>
 }

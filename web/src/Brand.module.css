@@ -11,11 +11,4 @@
   white-space: nowrap;
 }
 .brand:focus-visible { outline-color: var(--mint); }
-.mark {
-  display: inline-block;
-  width: 19px;
-  height: 15px;
-  margin-inline: 3px 1px;
-  transform: skew(-27deg);
-  background: linear-gradient(90deg, var(--mint) 0 36%, transparent 36% 59%, var(--mint) 59%);
-}
+.mark { display: block; object-fit: contain; }
