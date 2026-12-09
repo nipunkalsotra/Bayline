@@ -61,3 +61,11 @@ All browser artifacts are local under `/tmp/bayline-phase4a/`. The `screens/` di
 Phase 4B can replace `CockpitPreview` in `web/src/landing/CockpitShowcase.tsx` with verified workspace imagery or a dedicated read-only presentation. Keep the showcase frame and accessibility labeling. The actual `/app` interface and workspace contracts belong to the existing implementation. The monogram and SVG lockups can be reused independently of the landing page.
 
 The exported Codex session is under `ai-logs/codex/01a25bc6-9ea0-7ae1-a86d-75f9a573ad47/`. The intended public text and archive were scanned with detect-secrets 1.5.0 and additional credential and private-path patterns. No credentials remained in the reviewed results.
+
+## Scroll choreography refinement
+
+The follow-up starts from `fd133a3`. Entrances now trigger when their content reaches the viewport. The workflow draws its active signal after the conversation cards arrive, the workshop gets a brief cyan light pass, and the language orbits trace in as the labels appear. The cockpit arcs lead into a perspective reveal with a gold frame highlight. The closing trails draw behind the call to action. The hero, workshop, and header progress line use native scroll timelines where available. The existing motion controls also govern the new effects.
+
+On the same 1440×900 Chromium native-scroll probe, the committed baseline measured 16.7 ms median and 33.4 ms p95 across 175 frame intervals. Two runs of the refinement measured 16.7 ms median and 33.3 ms p95, with 189 and 192 sampled intervals. The initial gzip bundles measured 101.41 kB JavaScript and 9.78 kB CSS. The refinement added no dependencies or artwork payload.
+
+TypeScript, ESLint, the production build, and all ten Playwright tests passed. The mobile Lighthouse lab run measured 91 performance, 100 accessibility, 2.39 s LCP, and zero CLS. The updated 48.96-second browser capture is `/tmp/bayline-motion/recording/bayline-motion.mp4`. The native scroll probe data and Lighthouse report are under `/tmp/bayline-motion/`.

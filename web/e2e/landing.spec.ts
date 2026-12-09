@@ -150,6 +150,31 @@ test('scenario cycles in view and a manual choice holds', async ({ page }) => {
   await expect(outcome(page)).toContainText('Thursday afternoon')
 })
 
+test('scene entrances wait for their content and respect live motion changes', async ({ page }) => {
+  await page.goto('/')
+  const workflowHeading = page.getByRole('heading', { name: /One conversation.*One clear next step/i })
+  const preview = page.locator('[data-reveal]').filter({ has: page.getByRole('heading', { name: 'Ticket details' }) })
+  const progress = mainNav(page).locator('..').locator('span[aria-hidden="true"]').last()
+  const readProgress = () => progress.evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).a)
+
+  await expect(workflowHeading.locator('..')).not.toHaveAttribute('data-revealed', '')
+  await expect(preview).not.toHaveAttribute('data-revealed', '')
+  await mainNav(page).getByRole('link', { name: 'How it works' }).click()
+  await expectAnchor(page, 'how-it-works')
+  await expect(workflowHeading.locator('..')).toHaveAttribute('data-revealed', '')
+  await expect(workflowHeading).not.toHaveCSS('animation-name', 'none')
+  await expect.poll(readProgress).toBeGreaterThan(.1)
+
+  await preview.scrollIntoViewIfNeeded()
+  await expect(preview).toHaveAttribute('data-revealed', '')
+  await expect(preview).not.toHaveCSS('animation-name', 'none')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(preview).toHaveCSS('animation-name', 'none')
+  await expect(workflowHeading).toHaveCSS('animation-name', 'none')
+  await expect.poll(readProgress).toBe(0)
+  await expect(preview.getByRole('heading', { name: 'Ticket details' })).toBeVisible()
+})
+
 test('reduced motion keeps the marquee static and mobile navigation is keyboard accessible', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await page.emulateMedia({ reducedMotion: 'reduce' })

@@ -8,7 +8,7 @@ const queue = [
 ]
 
 export function CockpitPreview() {
-  return <div className={styles.cockpitPreview}>
+  return <div className={styles.cockpitPreview} data-reveal>
     <div className={styles.previewTop}>
       <img src="/brand/bayline-horizontal-light.svg" alt="Bayline" width="117" height="30" />
       <span>Advisor workspace</span>
@@ -58,11 +58,11 @@ export function CockpitShowcase() {
           <stop stopColor="#76DCEB" stopOpacity="0" /><stop offset=".33" stopColor="#76DCEB" /><stop offset="1" stopColor="#76DCEB" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d="M-12 340C66 192 177 85 362 34" stroke="url(#bayline-left-arc)" />
-      <path d="M1452 340C1374 192 1263 85 1078 34" stroke="url(#bayline-right-arc)" />
+      <path pathLength="1" d="M-12 340C66 192 177 85 362 34" stroke="url(#bayline-left-arc)" />
+      <path pathLength="1" d="M1452 340C1374 192 1263 85 1078 34" stroke="url(#bayline-right-arc)" />
     </svg>
     <div className={styles.wrap}>
-      <header className={styles.centered}>
+      <header className={styles.centered} data-reveal>
         <div className={styles.showcaseBrand} aria-hidden="true"><img alt="" src="/brand/bayline-horizontal-dark.svg" width="114" height="29" /></div>
         <h2 id="cockpit-title">Powerful intelligence. <em className={styles.gold}>Simple to use.</em></h2>
         <p className={styles.lead}>A clear, everyday workspace for dealership service advisors.</p>

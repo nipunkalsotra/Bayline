@@ -21,6 +21,8 @@
   --nav-height: 72px;
   --gutter: clamp(24px, 7vw, 140px);
   --ease: cubic-bezier(.2, .7, .25, 1);
+  --reveal-distance: 27px;
+  --preview-tilt: 5deg;
   position: relative;
   background: var(--night);
   color: var(--ivory);
@@ -64,6 +66,15 @@
   transition: background .24s ease, border-color .24s ease;
 }
 .landing[data-scrolled] .header { background: #0b0b0bed; border-color: #f5f1e817; backdrop-filter: blur(10px); }
+.scrollProgress {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--ochre), var(--gold) 84%, var(--cyan));
+  pointer-events: none;
+}
 .nav {
   position: relative;
   width: min(calc(100% - 2 * clamp(17px, 4.8vw, 90px)), 1635px);
@@ -295,6 +306,14 @@
   background: radial-gradient(ellipse at 70% 64%, #9c732424, transparent 65%), linear-gradient(135deg, #10100f, #171511 70%, #10100f);
   border-bottom: 1px solid #d2ad541e;
 }
+.serviceFloor::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 38% -14% -34% 32%;
+  background: radial-gradient(ellipse, #d2ad541a, transparent 65%);
+  pointer-events: none;
+}
 .workshopFrame {
   position: relative;
   margin: 0;
@@ -307,6 +326,15 @@
   box-shadow: 0 0 18px #76dceb32, 0 0 4px #76dceb48;
 }
 .workshopFrame::after { position: absolute; inset: 0; content: ''; border: 1px solid #76dceb82; border-radius: inherit; pointer-events: none; }
+.workshopFrame::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: '';
+  opacity: 0;
+  background: linear-gradient(104deg, transparent 37%, #76dceb32 53%, transparent 71%);
+  pointer-events: none;
+}
 .workshopFrame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 56%; }
 .editorialList { list-style: none; padding: 0; margin-block: 23px 0; color: #e0d8c9; font-size: clamp(.88rem, 1.15vw, 1.04rem); line-height: 1.55; }
 .editorialList li { display: flex; align-items: baseline; gap: 14px; padding: 9px 0; }
@@ -476,6 +504,17 @@
   font-size: clamp(.75rem, 1.03vw, .93rem);
   line-height: 1.45;
 }
+.cockpitPreview::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 35%;
+  height: 2px;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, #f4cf76, transparent);
+  pointer-events: none;
+}
 .previewTop { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 9px; min-height: 52px; padding: 8px clamp(12px, 2vw, 24px); border-bottom: 1px solid #e7e2d7; background: #fff; color: #625a4d; font-weight: 620; }
 .previewTop img { display: block; width: clamp(76px, 8vw, 116px); height: auto; }
 .previewAvatar, .initials { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 50%; background: #f1e1bc; color: #53390d; font-size: .65rem; font-weight: 760; }
@@ -519,42 +558,111 @@
 .footer .attribution { margin-top: 22px; padding-top: 15px; border-top: 1px solid #f5f1e815; font-size: .72rem; }
 .attribution span { margin-inline: 4px; color: var(--gold); }
 
-.landing[data-motion='playing'] .outcomeContent, .landing[data-motion='playing'] .languageExample blockquote { animation: rise .32s var(--ease) both; }
-.landing[data-motion='playing'] .serviceFloor[data-entered] .workshopFrame { animation: photo-reveal .92s var(--ease) both; }
-.landing[data-motion='playing'] .serviceFloor[data-entered] .floorCopy > *, .landing[data-motion='playing'] .serviceFloor[data-entered] .editorialList li { animation: rise .66s var(--ease) both; }
-.landing[data-motion='playing'] .floorCopy > :nth-child(2), .landing[data-motion='playing'] .editorialList li:nth-child(2) { animation-delay: .075s; }
-.landing[data-motion='playing'] .floorCopy > :nth-child(3), .landing[data-motion='playing'] .editorialList li:nth-child(3) { animation-delay: .14s; }
-.landing[data-motion='playing'] .oversight[data-entered] .casePanel, .landing[data-motion='playing'] .oversight[data-entered] .caseBody > div { animation: rise .72s var(--ease) both; }
-.landing[data-motion='playing'] .oversight[data-entered] .caseBody > :nth-child(2) { animation-delay: .07s; }
-.landing[data-motion='playing'] .oversight[data-entered] .caseBody > :nth-child(3) { animation-delay: .14s; }
-.landing[data-motion='playing'] .oversight[data-entered] .caseBody > :nth-child(4) { animation-delay: .21s; }
-.landing[data-motion='playing'] .cockpit[data-entered] .cockpitPreview { animation: preview-reveal .92s var(--ease) both; }
-.landing[data-motion='playing'] .closing[data-entered] .button { animation: rise .82s var(--ease) both; }
+.landing[data-motion='playing'] {
+  :is(.centered, .floorCopy, .languageCopy, .oversightCopy)[data-revealed] > *,
+  .floorCopy[data-revealed] .editorialList li,
+  .oversightCopy[data-revealed] .editorialList li {
+    animation: editorial-rise .82s var(--ease) both;
+    animation-delay: var(--reveal-delay, 0ms);
+  }
+  [data-revealed] :is(h2, .editorialList li:nth-child(2)) { --reveal-delay: 75ms; }
+  [data-revealed] :is(.lead, .cyanRule, .editorialList li:nth-child(3)) { --reveal-delay: 150ms; }
+  [data-revealed] :is(.editorialList, .languageButtons, .button) { --reveal-delay: 210ms; }
+  [data-revealed] > .cyanRule { animation-name: rule-reveal; }
+
+  .flow[data-revealed] .scenarioList button { animation: workflow-in .68s var(--ease) both; }
+  .flow[data-revealed] .scenarioList button:nth-child(2) { animation-delay: 70ms; }
+  .flow[data-revealed] .scenarioList button:nth-child(3) { animation-delay: 140ms; }
+  .flow[data-revealed] .outcome { animation: outcome-in .78s .15s var(--ease) both; }
+  .flow[data-revealed] .activeWire { animation: trace-stroke .72s var(--ease) both; }
+  .outcomeContent, .languageExample blockquote { animation: rise .32s var(--ease) both; }
+
+  .workshopFrame[data-revealed] { animation: photo-arrival 1.05s var(--ease) both; }
+  .workshopFrame[data-revealed]::before { animation: light-pass 1.12s .13s var(--ease) both; }
+
+  .languageStage[data-revealed] .orbits ellipse { animation: trace-stroke 1.28s var(--ease) both; }
+  .languageStage[data-revealed] .orbits ellipse + ellipse { animation-delay: 140ms; }
+  .languageStage[data-revealed] .orbitLabels span { animation: orbital-label .76s .12s var(--ease) both; }
+  .languageStage[data-revealed] .orbitLabels span:nth-child(2) { animation-delay: .22s; }
+  .languageStage[data-revealed] .orbitLabels span:nth-child(3) { animation-delay: .32s; }
+  .languageStage[data-revealed] .languageExample { animation: editorial-rise .8s .15s var(--ease) both; }
+
+  .casePanel[data-revealed] { animation: outcome-in .82s var(--ease) both; }
+  .casePanel[data-revealed] .caseBody > div { animation: review-stage .65s var(--ease) both; }
+  .casePanel[data-revealed] .caseBody > :nth-child(2) { animation-delay: 90ms; }
+  .casePanel[data-revealed] .caseBody > :nth-child(3) { animation-delay: 180ms; }
+  .casePanel[data-revealed] .caseBody > :nth-child(4) { animation-delay: 270ms; }
+
+  .cockpit:has(.centered[data-revealed]) .cockpitArcs path {
+    animation: trace-stroke 1.12s var(--ease) both, arc-light 9s ease-in-out infinite alternate;
+    animation-play-state: var(--scene-motion);
+  }
+  .cockpitPreview[data-revealed] { animation: preview-reveal 1.05s var(--ease) both; }
+  .cockpitPreview[data-revealed]::after { animation: frame-glint 1.2s .25s var(--ease) both; }
+  .closing:has(.centered[data-revealed]) .lightWaves path { animation: trace-stroke 1.6s var(--ease) both; }
+  .closing:has(.centered[data-revealed]) .lightWaves path + path { animation-delay: .16s; }
+}
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .landing[data-motion='playing'] .workshopFrame img,
-    .landing[data-motion='playing'] .orbitCar,
-    .landing[data-motion='playing'] .watermark,
-    .landing[data-motion='playing'] .cockpitBackdrop {
-      animation: parallax linear both;
-      animation-timeline: view();
-      animation-range: entry 0% exit 100%;
+    .landing[data-motion='playing'] {
+      .scrollProgress {
+        animation: read-progress linear both;
+        animation-timeline: scroll(root block);
+      }
+      .heroStage { view-timeline-name: --studio-exit; }
+      .heroArtwork {
+        animation: studio-exit linear both;
+        animation-timeline: --studio-exit;
+        animation-range: exit;
+      }
+      .serviceFloor { view-timeline-name: --workshop-scroll; }
+      .serviceFloor::before {
+        animation: warm-light linear both;
+        animation-timeline: --workshop-scroll;
+        animation-range: entry 0% exit 85%;
+      }
+      :is(.workshopFrame img, .orbitCar, .watermark, .cockpitBackdrop) {
+        animation: parallax linear both;
+        animation-timeline: view();
+        animation-range: entry 0% exit 100%;
+      }
+      .workshopFrame img { --parallax-shift: 4%; --parallax-scale: 1.09; }
+      .orbitCar { --parallax-shift: 3%; }
+      .cockpitBackdrop { --parallax-shift: 5%; }
     }
   }
 }
 
 @keyframes rise { from { opacity: .25; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes editorial-rise { from { opacity: .63; transform: translateY(var(--reveal-distance)); } to { opacity: 1; transform: none; } }
 @keyframes hero-line { from { opacity: .18; transform: translateY(12px); clip-path: inset(0 0 15% 0); } to { opacity: 1; transform: none; clip-path: inset(0); } }
 @keyframes studio-push { from { transform: scale(1.015); opacity: .74; } to { transform: scale(1.045); opacity: 1; } }
+@keyframes studio-exit { to { opacity: .72; transform: translateY(8%); } }
+@keyframes read-progress { to { transform: scaleX(1); } }
 @keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes rule-reveal { from { transform: scaleX(.18); transform-origin: left; } to { transform: scaleX(1); transform-origin: left; } }
+@keyframes trace-stroke { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
 @keyframes wire-travel { from { stroke-dashoffset: 104; } to { stroke-dashoffset: 4; } }
 @keyframes orbit-travel { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-@keyframes photo-reveal { from { opacity: .46; clip-path: inset(0 6% 0 0); } to { opacity: 1; clip-path: inset(0); } }
-@keyframes parallax { from { transform: translateY(-2%) scale(1.055); } to { transform: translateY(2%) scale(1.055); } }
+@keyframes workflow-in { from { opacity: .63; transform: translateX(calc(var(--reveal-distance) * -.65)); } to { opacity: 1; transform: none; } }
+@keyframes outcome-in { from { opacity: .57; transform: translateX(calc(var(--reveal-distance) * .75)); } to { opacity: 1; transform: none; } }
+@keyframes photo-arrival { from { opacity: .7; transform: translateY(var(--reveal-distance)) scale(.963); } to { opacity: 1; transform: none; } }
+@keyframes light-pass { from { opacity: 0; transform: translateX(-70%); } 42% { opacity: 1; } to { opacity: 0; transform: translateX(70%); } }
+@keyframes warm-light { from { opacity: .15; transform: translateX(16%); } 55% { opacity: .9; } to { opacity: .15; transform: translateX(-16%); } }
+@keyframes parallax {
+  from { transform: translateY(calc(0% - var(--parallax-shift, 2%))) scale(var(--parallax-scale, 1.055)); }
+  to { transform: translateY(var(--parallax-shift, 2%)) scale(var(--parallax-scale, 1.055)); }
+}
+@keyframes orbital-label { from { opacity: .54; transform: translateY(13px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes review-stage { from { opacity: .54; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes evidence-scan { 0%, 15% { transform: translateX(-100%); } 65%, 100% { transform: translateX(100%); } }
 @keyframes arc-light { from { opacity: .52; } to { opacity: 1; } }
-@keyframes preview-reveal { from { opacity: .35; transform: translateY(22px) scale(.981); } to { opacity: 1; transform: none; } }
+@keyframes preview-reveal {
+  from { opacity: .64; transform: perspective(1100px) translateY(calc(var(--reveal-distance) * 1.8)) rotateX(var(--preview-tilt)) scale(.956); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes frame-glint { from { opacity: 0; transform: translateX(-90%); } 48% { opacity: 1; } to { opacity: 0; transform: translateX(300%); } }
 @keyframes wave-drift { from { transform: translateY(1.2%); opacity: .62; } to { transform: translateY(-1.2%); opacity: 1; } }
 
 .landing[data-motion='paused'] .caseEvidence::after { opacity: 0; }
@@ -564,7 +672,7 @@
 .landing[data-motion='paused'] .actions { animation: none; }
 
 @media (max-width: 900px) {
-  .landing { --gutter: clamp(23px, 5.5vw, 50px); --nav-height: 64px; }
+  .landing { --gutter: clamp(23px, 5.5vw, 50px); --nav-height: 64px; --reveal-distance: 18px; --preview-tilt: 2.5deg; }
   .hero { padding-block-end: 25px; }
   .heroStage { min-height: 0; }
   .heroCopy { grid-row: 1; width: calc(100% - 2 * var(--gutter)); padding: 37px 0 1px; }

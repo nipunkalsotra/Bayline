@@ -51,6 +51,7 @@ export function LandingNavigation() {
           <Menu size={20} aria-hidden="true" />
         </button>
       </nav>
+      <span className={styles.scrollProgress} aria-hidden="true" />
     </header>
   </>
 }

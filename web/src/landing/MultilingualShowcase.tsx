@@ -13,7 +13,7 @@ export function MultilingualShowcase({ motion }: { motion: boolean }) {
 
   return <section ref={ref} className={`${styles.scene} ${styles.languages}`} aria-labelledby="languages-title">
     <div className={`${styles.wrap} ${styles.languageLayout}`}>
-      <div onFocusCapture={pause}>
+      <div className={styles.languageCopy} data-reveal onFocusCapture={pause}>
         <p className={styles.eyebrow}>Built for Indian conversations</p>
         <h2 id="languages-title">Different<br /> languages.<br /><em className={styles.gold}>Same<br /> understanding.</em></h2>
         <div className={styles.cyanRule} aria-hidden="true" />
@@ -23,13 +23,13 @@ export function MultilingualShowcase({ motion }: { motion: boolean }) {
             aria-controls="language-example" onClick={() => select(index)}>{name}</button>)}
         </div>
       </div>
-      <div className={styles.languageStage}>
+      <div className={styles.languageStage} data-reveal>
         <div className={styles.orbitScene}>
           <img className={styles.orbitCar} src="/landing/orbit-car.webp" loading="lazy" decoding="async"
             width="1030" height="446" alt="Black sports car surrounded by orbital tracks" />
           <svg className={styles.orbits} viewBox="0 0 660 365" aria-hidden="true">
-            <ellipse cx="331" cy="180" rx="306" ry="128" transform="rotate(-12 331 180)" />
-            <ellipse cx="333" cy="183" rx="295" ry="144" transform="rotate(15 333 183)" />
+            <ellipse cx="331" cy="180" rx="306" ry="128" transform="rotate(-12 331 180)" pathLength="1" />
+            <ellipse cx="333" cy="183" rx="295" ry="144" transform="rotate(15 333 183)" pathLength="1" />
             <path className={styles.orbitPulse} d="M632 116a306 128 -12 1 1-598 128 306 128 -12 1 1 598-128" pathLength="100" />
             <path className={styles.orbitPulse} d="M618 258a295 144 15 1 1-570-150 295 144 15 1 1 570 150" pathLength="100" />
           </svg>

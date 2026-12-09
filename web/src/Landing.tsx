@@ -23,18 +23,23 @@ export function Landing() {
     const page = root.current
     if (!page || !('IntersectionObserver' in window)) return
     const scenes = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.toggleAttribute('data-visible', entry.isIntersecting)
+    })
+    const reveals = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        entry.target.toggleAttribute('data-visible', entry.isIntersecting)
-        if (entry.isIntersecting) entry.target.setAttribute('data-entered', '')
+        if (!entry.isIntersecting) continue
+        entry.target.setAttribute('data-revealed', '')
+        reveals.unobserve(entry.target)
       }
-    }, { threshold: .08 })
+    }, { rootMargin: '0px 0px -24px 0px' })
     page.querySelectorAll(`.${styles.scene}`).forEach(section => scenes.observe(section))
+    page.querySelectorAll('[data-reveal]').forEach(element => reveals.observe(element))
     const top = new IntersectionObserver(([entry]) => {
       page.toggleAttribute('data-scrolled', !entry.isIntersecting)
     })
     const marker = page.querySelector(`.${styles.topMarker}`)
     if (marker) top.observe(marker)
-    return () => { scenes.disconnect(); top.disconnect() }
+    return () => { scenes.disconnect(); reveals.disconnect(); top.disconnect() }
   }, [])
 
   return <div ref={root} className={styles.landing} data-motion={motion ? 'playing' : 'paused'}>

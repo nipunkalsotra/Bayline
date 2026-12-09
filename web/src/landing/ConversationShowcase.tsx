@@ -32,12 +32,12 @@ export function ConversationShowcase({ motion }: { motion: boolean }) {
 
   return <section ref={ref} id="how-it-works" className={`${styles.scene} ${styles.workflow}`} aria-labelledby="workflow-title" tabIndex={-1}>
     <div className={styles.wrap}>
-      <header className={styles.centered}>
+      <header className={styles.centered} data-reveal>
         <p className={styles.eyebrow}>From message to action</p>
         <h2 id="workflow-title">One conversation.<br /><span className={styles.gold}>One clear <em className={styles.cyan}>next step.</em></span></h2>
         <p className={styles.lead}>Read the customer’s words. Find the right action. Keep the original evidence.</p>
       </header>
-      <div className={styles.flow} onFocusCapture={pause}>
+      <div className={styles.flow} data-reveal onFocusCapture={pause}>
         <div className={styles.scenarioList} role="group" aria-label="Select an illustrative scenario">
           {scenarios.map(({ title, before, evidence, icon: Icon }, index) => <button type="button" key={title}
             aria-pressed={selected === index} aria-controls="scenario-outcome" onClick={() => select(index)}>
@@ -49,7 +49,7 @@ export function ConversationShowcase({ motion }: { motion: boolean }) {
         </div>
         <svg className={styles.connectors} viewBox="0 0 146 296" preserveAspectRatio="none" aria-hidden="true">
           {connections.map(path => <path key={path} d={path} />)}
-          <path className={styles.activeWire} d={connections[selected]} />
+          <path key={`signal-${selected}`} className={styles.activeWire} d={connections[selected]} pathLength="1" />
           <path key={selected} className={styles.wirePulse} d={connections[selected]} pathLength="100" />
           <circle cx="145" cy="148" r="3" />
         </svg>
