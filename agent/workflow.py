@@ -8,18 +8,27 @@ from time import monotonic
 
 import httpx
 
-from agent.contracts import Booking, Slot, Thread, Ticket, Usage
+from agent.contracts import Booking, Escalation, SalesLead, Slot, Thread, Ticket, Usage
 from agent.deadline import Deadline
+from agent.extraction import evidence as ev
 from agent.extraction import fields as rules
-from agent.extraction.dates import SlotRequest, resolve_deadline, resolve_requested_slot
-from agent.extraction.identity import IdentityEvidence, collect_evidence, resolve_vehicle
-from agent.extraction.normalize import customer_messages
-from agent.llm import ModelAdapter, ModelUsage
-from agent.policy import plan_booking, should_abstain, ticket_summary, write_payload
+from agent.extraction import identity as ident
+from agent.extraction.conversation import ConsentState, SlotState, resolve_slot
+from agent.extraction.evidence import Conversation, Evidence, Strength
+from agent.llm import Grounded, ModelAdapter, ModelUsage
+from agent.policy import (
+    Uncertainty,
+    assess,
+    plan_booking,
+    should_abstain,
+    ticket_summary,
+    write_payload,
+)
 from agent.settings import Settings
 from agent.tools import SlotFull, ToolClient, ToolTrace, ToolUnavailable, idempotency_key
 
 MAX_LOOKUPS = 3
+MIN_SEMANTIC_TEXT = 12
 
 
 @dataclass
@@ -45,9 +54,15 @@ class RunTrace:
     elapsed_ms: int = 0
     stages_ms: dict[str, int] = field(default_factory=dict)
     model_usage_available: bool = True
-    slot_request: SlotRequest | None = None
+    slot: SlotState | None = None
     confirmed_slot: Slot | None = None
+    checked_slot_id: str | None = None
     customer_name: str | None = None
+    uncertainty: frozenset[str] = frozenset()
+    model_questions: frozenset[str] = frozenset()
+    model_accepted: tuple[str, ...] = ()
+    model_rejected: tuple[str, ...] = ()
+    evidence: tuple[Evidence, ...] = ()
 
     @contextmanager
     def stage(self, name: str, on_stage: Callable[[str], None] | None) -> Iterator[None]:
@@ -76,38 +91,81 @@ async def process_thread(
     usage = ModelUsage()
 
     with trace.stage("extraction", on_stage):
-        turns = customer_messages(thread.messages)
-        scrubbed = [rules.scrub_injection(m.text) for m in turns]
-        slot_request = resolve_requested_slot(scrubbed, thread.now)
-        trace.slot_request = slot_request
-        signals = rules.build_signals(thread.messages, slot_request)
-        escalation = rules.resolve_escalation(signals)
-        intent = rules.resolve_intent(signals, escalation)
+        conversation = ev.build(thread.thread_id, thread.now, thread.messages)
+        slot = resolve_slot(conversation)
+        trace.slot = slot
+        escalation, escalation_evidence = rules.resolve_escalation(conversation)
+        intent, intent_clause, intent_doubt = rules.resolve_intent(conversation, slot, escalation)
+        mood = rules.resolve_mood(conversation, escalation)
+        issue = rules.resolve_issue_category(conversation, intent, scheduled=slot.candidate_date is not None)
+        lead = rules.resolve_sales_lead(conversation)
+        questions = _unresolved(conversation, slot, intent, issue, lead, intent_doubt)
+        if settings.llm_routing == "always" and conversation.customer_clauses:
+            questions = questions | {"intent", "issue_category", "sales_lead"}
+        trace.model_questions = questions
 
-    if adapter.enabled and _is_unresolved(intent, signals):
+    rule_intent = intent
+    grounded: Grounded | None = None
+    if adapter.enabled and questions:
         with trace.stage("model", on_stage):
-            proposal = await adapter.propose(thread.messages, thread.now.isoformat(), usage, deadline)
-            intent = _merge_proposal(proposal, intent, trace)
+            grounded = await adapter.propose(conversation, questions, usage, deadline)
         trace.model_failures = usage.failures
         trace.model_usage_available = usage.calls == usage.reported_calls
 
+    semantic_doubt: set[str] = set(intent_doubt) | set(lead.uncertainty)
+    if conversation.ambiguous_ids:
+        semantic_doubt.add(Uncertainty.AMBIGUOUS_MESSAGE_IDS)
+    if grounded is not None:
+        with trace.stage("extraction", on_stage):
+            intent, issue, mood, escalation, lead, accepted = _reconcile(
+                grounded,
+                questions - {"intent"} if slot.authorised else questions,
+                conversation,
+                intent,
+                issue,
+                mood,
+                escalation,
+                lead,
+            )
+            trace.model_accepted = accepted
+            trace.model_rejected = grounded.rejected
+            if grounded.rejected:
+                semantic_doubt.add(Uncertainty.UNSUPPORTED_PROPOSAL)
+    elif adapter.enabled and questions:
+        semantic_doubt.add(Uncertainty.UNSUPPORTED_PROPOSAL)
+
     with trace.stage("extraction", on_stage):
-        evidence = collect_evidence(thread.messages)
-    if evidence.phones or evidence.written_regs or evidence.names:
+        identity_evidence = ident.collect_evidence(
+            conversation,
+            preferred_clauses=tuple(
+                source.clause
+                for source in (slot.date_source, slot.window_source)
+                if source is not None and source.clause.operative
+            ),
+        )
+    if identity_evidence.phones or identity_evidence.written_regs or identity_evidence.names:
         with trace.stage("customer_lookup", on_stage):
-            record = await _lookup_identity(tools, evidence, trace)
+            record, conflict, lookup_failed = await _lookup_identity(tools, identity_evidence, trace)
     else:
-        record = None
+        record, conflict, lookup_failed = None, False, False
 
     with trace.stage("extraction", on_stage):
         trace.customer_name = (record or {}).get("name")
-        vehicle = resolve_vehicle(record, evidence)
-        mood = rules.resolve_mood(signals, escalation)
-        issue = rules.resolve_issue_category(signals, intent)
-        deadline_date = _deadline_date(intent, signals, scrubbed, thread)
-        urgency = rules.resolve_urgency(signals, escalation, thread.now, deadline_date)
-        lead = rules.resolve_sales_lead(signals)
-        plan = plan_booking(intent, slot_request)
+        vehicle, ambiguous_vehicle = ident.resolve_vehicle(record, identity_evidence)
+        deadline_date = _deadline_date(intent, slot, conversation)
+        urgency = rules.resolve_urgency(conversation, escalation, deadline_date)
+        plan = plan_booking(
+            rule_intent if slot.authorised else intent,
+            slot,
+            identity_conflict=(
+                conflict
+                or conversation.ambiguous_ids
+                or (
+                    slot.required_registration is not None
+                    and (record is None or vehicle.reg_number != slot.required_registration)
+                )
+            ),
+        )
 
     if plan.may_reserve:
         with trace.stage("slot_availability", on_stage):
@@ -126,8 +184,8 @@ async def process_thread(
         requested_slot=plan.requested,
         booking=Booking(status=status, slot_id=slot_id),
         escalation=escalation,
-        sales_lead=lead,
-        injection_detected=rules.detect_injection(thread.messages),
+        sales_lead=lead.lead,
+        injection_detected=ev.injection_detected(conversation),
         needs_human=False,
         usage=Usage(
             llm_calls=usage.calls,
@@ -140,73 +198,175 @@ async def process_thread(
     if workspace_id is not None:
         tool_thread_id = f"workspace-{idempotency_key(f'{workspace_id}:{thread.thread_id}')}"
     with trace.stage("create_ticket", on_stage):
-        receipt, unknown = await _write_ticket(tools, tool_thread_id, ticket, summary, slot_id, trace)
-    _apply_receipt(ticket, receipt, status)
-    if slot_id and ticket.booking.slot_id == slot_id:
+        try:
+            async with asyncio.timeout(max(0, deadline.remaining())):
+                receipt, unknown = await _write_ticket(tools, tool_thread_id, ticket, summary, slot_id, trace)
+        except TimeoutError:
+            trace.notes.append("final write deadline elapsed")
+            receipt, unknown = None, True
+    if _apply_receipt(ticket, receipt, status, trace.checked_slot_id):
+        unknown = True
+        trace.notes.append("existing receipt belongs to a different request")
+    if ticket.booking.slot_id is not None:
         trace.confirmed_slot = plan.requested
-    ticket.needs_human = should_abstain(plan, unknown)
+    trace.uncertainty = assess(
+        slot,
+        plan,
+        identity_conflict=conflict,
+        ambiguous_vehicle=ambiguous_vehicle,
+        lookup_unverified=lookup_failed,
+        write_unknown=unknown,
+        extra=frozenset(semantic_doubt),
+    )
+    ticket.needs_human = should_abstain(trace.uncertainty)
+    trace.evidence = _collect_evidence(
+        conversation, ticket, slot, escalation_evidence, lead, intent_clause, grounded
+    )
     trace.elapsed_ms = deadline.elapsed_ms()
     return ticket, trace
 
 
-def _is_unresolved(intent: str, signals: rules.ThreadSignals) -> bool:
-    """Ask the model only where the rules left the meaning of a dealership thread open."""
-    if intent != "other":
-        return False
-    return bool(rules.SERVICE_WORD_RE.search(signals.customer_text)) and len(signals.customer_text) > 40
+def _unresolved(
+    conversation: Conversation,
+    slot: SlotState,
+    intent: str,
+    issue: str,
+    lead: rules.LeadDecision,
+    intent_doubt: frozenset[str],
+) -> frozenset[str]:
+    """Which fields the rules left materially open, and so are worth one model call."""
+    questions: set[str] = set()
+    text = conversation.customer_text(include_negated=False)
+    has_content = len(text) >= MIN_SEMANTIC_TEXT
+    if intent == "other" and has_content:
+        questions.add("intent")
+    if Uncertainty.CONFLICTING_INTENTS in intent_doubt:
+        questions.add("intent")
+    if intent in ("service_booking", "pickup_drop") and issue == "other":
+        questions.add("issue_category")
+    if lead.uncertainty:
+        questions.add("sales_lead")
+    if any(rules._live_match(c, rules.FRUSTRATED_RE) for c in conversation.customer_clauses):
+        questions.update({"mood", "escalation"})
+    if slot.consent is ConsentState.CONFLICTED:
+        questions.add("intent")
+    transcripts = any(m.type == "voice_note_transcript" for m in conversation.customer_messages)
+    if transcripts and (intent == "other" or issue == "other"):
+        questions.update({"intent", "issue_category"})
+    return frozenset(questions)
 
 
-def _merge_proposal(proposal, intent: str, trace: RunTrace) -> str:
-    """The model may name the intent. It never supplies consent, so it never supplies a slot."""
-    if proposal is None or intent != "other":
-        return intent
-    if proposal.intent and proposal.intent != "other":
-        trace.notes.append(f"model intent {proposal.intent}")
-        return proposal.intent
-    return intent
+# The model may read meaning. It may never remove an escalation or weaken a verified fact.
+def _reconcile(
+    grounded: Grounded,
+    questions: frozenset[str],
+    conversation: Conversation,
+    intent: str,
+    issue: str,
+    mood: str,
+    escalation: Escalation,
+    lead: rules.LeadDecision,
+) -> tuple[str, str, str, Escalation, rules.LeadDecision, tuple[str, ...]]:
+    accepted: list[str] = []
+    proposed_intent = grounded.value("intent")
+    if "intent" in questions and proposed_intent and proposed_intent != intent:
+        intent = proposed_intent
+        issue = rules.resolve_issue_category(conversation, intent)
+        accepted.append("intent")
+    proposed_issue = grounded.value("issue_category")
+    if (
+        "issue_category" in questions
+        and proposed_issue
+        and proposed_issue != issue
+        and _issue_allowed(intent, proposed_issue)
+    ):
+        issue = proposed_issue
+        accepted.append("issue_category")
+    proposed_mood = grounded.value("mood")
+    if "mood" in questions and proposed_mood and not escalation.escalate and mood == "neutral":
+        mood = proposed_mood
+        accepted.append("mood")
+    proposed_reason = grounded.value("escalation")
+    precedence = {"none": 0, "angry": 1, "safety_risk": 2, "legal_threat": 3}
+    if (
+        "escalation" in questions
+        and proposed_reason
+        and precedence[proposed_reason] > precedence[escalation.reason]
+    ):
+        escalation = Escalation(escalate=True, reason=proposed_reason)
+        accepted.append("escalation")
+    proposed_lead = grounded.value("sales_lead")
+    if "sales_lead" in questions and proposed_lead is not None:
+        is_lead, interest = proposed_lead
+        strong = any(item.strength is Strength.STRONG for item in lead.evidence)
+        if is_lead and interest != lead.lead.interest:
+            source = grounded.evidence["sales_lead"]
+            lead = rules.LeadDecision(
+                SalesLead(is_lead=True, interest=interest, evidence=[source.quote]),
+                (source,),
+                frozenset(),
+            )
+            accepted.append("sales_lead")
+        elif not is_lead and lead.lead.is_lead and not strong:
+            lead = rules.LeadDecision(SalesLead(), (), frozenset())
+            accepted.append("sales_lead")
+    return intent, issue, mood, escalation, lead, tuple(accepted)
 
 
-def _deadline_date(intent: str, signals: rules.ThreadSignals, scrubbed: list[str], thread: Thread):
-    if intent in rules.BOOKING_INTENTS:
-        return signals.slot_request.date
+def _issue_allowed(intent: str, issue: str) -> bool:
+    """Keep the schema's documented defaults for non-fault threads whatever the model says."""
+    if intent in ("insurance_renewal", "payment_query", "status_query", "other"):
+        return issue == "none"
+    if intent in ("reschedule", "cancel"):
+        return issue != "periodic_service"
+    return True
+
+
+def _deadline_date(intent: str, slot: SlotState, conversation: Conversation):
+    if intent in rules.BOOKING_INTENTS and slot.candidate_date is not None:
+        if slot.candidate_date < conversation.today:
+            return None  # a day already gone sets no deadline
+        return slot.candidate_date
     if intent in ("cancel", "other"):
         return None
-    return resolve_deadline(scrubbed, thread.now)
+    return rules.resolve_deadline(conversation)
 
 
-async def _lookup_identity(tools: ToolClient, evidence: IdentityEvidence, trace: RunTrace) -> dict | None:
+async def _lookup_identity(
+    tools: ToolClient, evidence: ident.IdentityEvidence, trace: RunTrace
+) -> tuple[dict | None, bool, bool]:
     """Phone, then an explicit registration, then a unique verified name. Bounded to three calls."""
-    queries: list[dict[str, str]] = [{"phone": p} for p in evidence.phones[:MAX_LOOKUPS]]
-    queries += [{"reg_number": r} for r in evidence.written_regs]
+    queries: list[dict[str, str]] = [{"phone": p} for p in evidence.phones[:1]]
+    queries += [{"reg_number": r} for r in reversed(evidence.written_regs)]
+    if not evidence.written_regs and len(evidence.spoken_regs) == 1:
+        queries += [{"reg_number": evidence.spoken_regs[0]}]
+    queries += [{"phone": p} for p in evidence.phones[1:MAX_LOOKUPS]]
     queries += [{"name": n} for n in evidence.names[:1]]
+    records: list[dict] = []
+    failed = False
     for query in queries[:MAX_LOOKUPS]:
         try:
             record = await tools.customer_lookup(**query)
         except ToolUnavailable as exc:
+            failed = True
             trace.notes.append(f"lookup unavailable: {type(exc).__name__}")
             continue
         if record is None:
             continue
         if "matches" in record:
-            record = _unique_name_match(record["matches"], evidence)
+            record = ident.unique_name_match(record["matches"], evidence)
             if record is None:
                 continue
-        return record
-    return None
-
-
-def _unique_name_match(matches: list[dict], evidence: IdentityEvidence) -> dict | None:
-    """A name is only an identity when exactly one record also matches a car from the thread."""
-    if len(matches) != 1:
-        return None
-    wanted = set(evidence.written_regs + evidence.spoken_regs)
-    models = set(evidence.model_mentions)
-    vehicles = matches[0].get("vehicles", [])
-    if wanted and not any(v["reg_number"].upper() in wanted for v in vehicles):
-        return None
-    if not wanted and models and not any(v["model"] in models for v in vehicles):
-        return None
-    return matches[0] if (wanted or models) else None
+        records.append(record)
+        # An explicit registration is the only evidence that can contradict a matched phone.
+        if records and "reg_number" not in query and not evidence.written_regs:
+            break
+        if len(records) > 1:
+            break
+    canonical, conflict = ident.reconcile(records, evidence)
+    if conflict:
+        trace.notes.append("identity evidence conflicts between lookups")
+    return canonical, conflict, failed and canonical is None
 
 
 async def _reserve(tools: ToolClient, plan, trace: RunTrace) -> tuple[str | None, str]:
@@ -217,6 +377,8 @@ async def _reserve(tools: ToolClient, plan, trace: RunTrace) -> tuple[str | None
     except ToolUnavailable:
         trace.notes.append("availability unverified")
         return None, "awaiting_customer"
+    if slot is not None:
+        trace.checked_slot_id = slot.get("slot_id")
     if slot is None or not slot.get("available"):
         trace.notes.append("requested slot not available")
         return None, "awaiting_customer"
@@ -224,7 +386,12 @@ async def _reserve(tools: ToolClient, plan, trace: RunTrace) -> tuple[str | None
 
 
 async def _write_ticket(
-    tools: ToolClient, thread_id: str, ticket: Ticket, summary: str, slot_id: str | None, trace: RunTrace
+    tools: ToolClient,
+    thread_id: str,
+    ticket: Ticket,
+    summary: str,
+    slot_id: str | None,
+    trace: RunTrace,
 ) -> tuple[dict | None, bool]:
     """Exactly one ticket per thread: one in-process gate, one frozen body, one idempotency key."""
     gate = _gates.setdefault(thread_id, _ThreadGate())
@@ -255,12 +422,103 @@ async def _write_ticket(
             _gates.pop(thread_id, None)
 
 
-def _apply_receipt(ticket: Ticket, receipt: dict | None, status: str) -> None:
+def _apply_receipt(ticket: Ticket, receipt: dict | None, status: str, checked_slot_id: str | None) -> bool:
     """The receipt is the only authority for a confirmed booking."""
     confirmed = (receipt or {}).get("slot_id")
-    unconfirmed = "not_needed" if status == "not_needed" else "awaiting_customer"
+    # Idempotency can return a previous request's real receipt. Compare the tool's known
+    # slot against the currently requested pair before presenting it as confirmed.
+    mismatch = bool(confirmed and confirmed != checked_slot_id)
+    if mismatch:
+        confirmed = None
+    unconfirmed = "awaiting_customer" if mismatch or status != "not_needed" else "not_needed"
     ticket.booking = Booking(
         status="booked" if confirmed else unconfirmed,
         slot_id=confirmed,
         ticket_id=(receipt or {}).get("ticket_id"),
     )
+    return mismatch
+
+
+def _collect_evidence(
+    conversation: Conversation,
+    ticket: Ticket,
+    slot: SlotState,
+    escalation_evidence: Evidence | None,
+    lead: rules.LeadDecision,
+    intent_clause,
+    grounded: Grounded | None,
+) -> tuple[Evidence, ...]:
+    """The verified trail the cockpit renders; built from the same clauses the rules used."""
+    items: list[Evidence] = []
+    if ticket.requested_slot is not None:
+        date_source, window_source = slot.date_source, slot.window_source
+        coupled = (
+            date_source is not None
+            and window_source is not None
+            and date_source.clause is window_source.clause
+        )
+        fragments = (
+            [(date_source.clause, None, None)]
+            if coupled
+            else [
+                (source.clause, source.start, source.end)
+                for source in (date_source, window_source)
+                if source is not None
+            ]
+        )
+        for clause, start, end in fragments:
+            items.append(
+                conversation.evidence(
+                    "requested_slot",
+                    f"{ticket.requested_slot.date} {ticket.requested_slot.window}",
+                    clause,
+                    start=start,
+                    end=end,
+                    reason=(
+                        "The dealer names the accepted slot."
+                        if clause.authority is ev.Authority.DEALER
+                        else "The customer specifies the final requested slot."
+                    ),
+                )
+            )
+        if slot.consent_source is not None and slot.consent is ConsentState.CUSTOMER_ACCEPTED:
+            items.append(
+                conversation.evidence(
+                    "requested_slot",
+                    None,
+                    slot.consent_source,
+                    reason="The customer accepts this dealer offer.",
+                )
+            )
+    if (
+        ticket.escalation.escalate
+        and escalation_evidence is not None
+        and escalation_evidence.value == ticket.escalation.reason
+    ):
+        items.append(escalation_evidence)
+    if (
+        ticket.escalation.escalate
+        and grounded is not None
+        and (source := grounded.evidence.get("escalation")) is not None
+        and source.value == ticket.escalation.reason
+    ):
+        items.append(source)
+    if ticket.sales_lead.is_lead:
+        items.extend(item for item in lead.evidence if item.quote in ticket.sales_lead.evidence)
+    if intent_clause is not None:
+        items.append(
+            conversation.evidence(
+                "intent",
+                ticket.intent,
+                intent_clause,
+                reason="The customer's latest active request.",
+            )
+        )
+    seen: set[tuple[str, str, int, int]] = set()
+    unique: list[Evidence] = []
+    for item in items:
+        key = (item.field, item.clause.message_id, item.raw_start, item.raw_end)
+        if item.quote and key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return tuple(unique)

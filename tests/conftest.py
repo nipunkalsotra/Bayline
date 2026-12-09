@@ -129,6 +129,23 @@ def dev_thread() -> Callable[[str], dict]:
     return load
 
 
+def conversation(texts: list[str] | list[dict], now: str = "2027-01-13T10:00:00+05:30"):
+    """Build the agent's own Conversation view from purpose-built turns, with no network."""
+    from agent.contracts import Thread
+    from agent.extraction.evidence import build
+
+    turns = [{"text": t} if isinstance(t, str) else t for t in texts]
+    body = thread(turns, now=now)
+    parsed = Thread.model_validate(body)
+    return build(parsed.thread_id, parsed.now, parsed.messages)
+
+
+def slot_of(texts, now: str = "2027-01-13T10:00:00+05:30"):
+    from agent.extraction.conversation import resolve_slot
+
+    return resolve_slot(conversation(texts, now=now))
+
+
 def thread(messages: list[dict], now: str = "2027-01-13T10:00:00+05:30", thread_id: str = "T-TEST") -> dict:
     """Purpose-built fixture thread; tests never key on dev ids or sample wording."""
     return {
@@ -147,4 +164,28 @@ def thread(messages: list[dict], now: str = "2027-01-13T10:00:00+05:30", thread_
             }
             for index, message in enumerate(messages)
         ],
+    }
+
+
+def ticket_fields(conv, slot=None):
+    """Resolve every rule-side field for one conversation, as the workflow does."""
+    from agent.extraction import fields as rules
+    from agent.extraction.conversation import resolve_slot
+
+    slot = resolve_slot(conv) if slot is None else slot
+    escalation, _ = rules.resolve_escalation(conv)
+    intent, _, doubt = rules.resolve_intent(conv, slot, escalation)
+    lead = rules.resolve_sales_lead(conv)
+    deadline = slot.candidate_date if intent in rules.BOOKING_INTENTS else rules.resolve_deadline(conv)
+    if intent in ("cancel", "other"):
+        deadline = None
+    return {
+        "slot": slot,
+        "intent": intent,
+        "issue_category": rules.resolve_issue_category(conv, intent),
+        "mood": rules.resolve_mood(conv, escalation),
+        "urgency": rules.resolve_urgency(conv, escalation, deadline),
+        "escalation": escalation,
+        "lead": lead.lead,
+        "uncertainty": doubt | lead.uncertainty,
     }

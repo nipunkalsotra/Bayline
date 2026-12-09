@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     llm_max_concurrency: int = Field(default=4, alias="LLM_MAX_CONCURRENCY")
     # Reasoning models spend the completion budget thinking; keep it low so the JSON still fits.
     llm_reasoning_effort: str = Field(default="low", alias="LLM_REASONING_EFFORT")
+    # "uncertainty" asks only where the rules left a field open; "always" asks whenever any
+    # semantic field could be reviewed. Used to measure the two routings against each other.
+    llm_routing: str = Field(default="uncertainty", alias="LLM_ROUTING")
 
     @property
     def llm_enabled(self) -> bool:
