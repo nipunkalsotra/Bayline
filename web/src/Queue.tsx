@@ -1,23 +1,13 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
-import { Inbox, Search } from 'lucide-react'
-import { caseName, caseStatus, humanize, type CaseSummary } from './workspace'
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Inbox, Plus, Search, Tag, UserRound } from 'lucide-react'
+import { caseName, formatTime, type CaseSummary } from './workspace'
+import { caseStatus, initials, label, matchesView, views, type View } from './cockpit/presentation'
 import styles from './Cockpit.module.css'
 
-export const views = ['All', 'Needs review', 'Awaiting customer', 'Booked', 'Sales leads'] as const
-export type View = typeof views[number]
-
-function matches(item: CaseSummary, view: View) {
-  switch (view) {
-    case 'Needs review': return item.needs_review
-    case 'Awaiting customer': return item.booking_status === 'awaiting_customer'
-    case 'Booked': return item.booking_status === 'booked'
-    case 'Sales leads': return item.verified_lead
-    case 'All': return true
-  }
-}
-
-export function Queue({ tickets, selected, select, search, setSearch, view, setView, loading, error, retry }: {
+export function Queue({ tickets, items, selected, select, search, setSearch, view, setView,
+  loading, error, retry, canImport, openImport, connection, connectionReady }: {
   tickets: CaseSummary[]
+  items: CaseSummary[]
   selected: string | undefined
   select: (id: string) => void
   search: string
@@ -27,17 +17,16 @@ export function Queue({ tickets, selected, select, search, setSearch, view, setV
   loading: boolean
   error: string | undefined
   retry: () => void
+  canImport: boolean
+  openImport: () => void
+  connection: ReactNode
+  connectionReady: boolean
 }) {
   const [focused, setFocused] = useState<string>()
   const buttons = useRef(new Map<string, HTMLButtonElement>())
-  const needle = search.trim().toLowerCase()
-  const items = tickets.filter(item => matches(item, view) && [
-    item.customer_name, item.contact, item.vehicle.model, item.vehicle.reg_number,
-    item.receipt_id, item.id, item.thread_id,
-  ].some(value => value?.toLowerCase().includes(needle)))
-
   const tabbable = items.find(item => item.id === focused)?.id
     ?? items.find(item => item.id === selected)?.id ?? items[0]?.id
+
   function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const positions: Record<string, number> = {
       ArrowDown: Math.min(index + 1, items.length - 1), ArrowUp: Math.max(index - 1, 0),
@@ -50,54 +39,70 @@ export function Queue({ tickets, selected, select, search, setSearch, view, setV
   }
 
   return <section className={styles.queue} aria-labelledby="queue-heading">
-    <div className={styles.queueControls}>
+    <header className={styles.queueControls}>
+      <div className={styles.identity}>
+        <strong>Bayline</strong><span>Advisor Cockpit</span>
+      </div>
       <div className={styles.queueTitle}>
-        <h2 id="queue-heading">Service queue</h2>
-        {tickets.length > 0 && <span className={styles.count}>{tickets.length}</span>}
+        <h1 id="queue-heading" tabIndex={-1}>Inbox</h1>
+        <button type="button" className={styles.importButton} onClick={openImport} disabled={!canImport}>
+          <Plus size={17} aria-hidden="true" /> Import chat
+        </button>
+      </div>
+      <div className={styles.readiness} role="status">
+        <span className={connectionReady ? styles.readyDot : styles.waitDot} aria-hidden="true" />{connection}
       </div>
       <label className={styles.search}>
         <Search size={17} aria-hidden="true" />
         <span className="sr-only">Search conversations</span>
-        <input type="search" placeholder="Search conversations" value={search}
+        <input type="search" placeholder="Search name, vehicle or request" value={search}
           onChange={event => setSearch(event.target.value)} />
       </label>
-      <div className={styles.filters} role="group" aria-label="Queue views">
+      <div className={styles.filters} role="group" aria-label="Inbox filters">
         {views.map(name => <button type="button" key={name} aria-pressed={view === name}
-          onClick={() => setView(name)}>{name}</button>)}
+          onClick={() => setView(name)}>
+          <span>{name}</span><span className={styles.count}>{tickets.filter(item => matchesView(item, name)).length}</span>
+        </button>)}
       </div>
+    </header>
+    <div className={styles.queueBody}>
+      {error && <div className={styles.queueError} role="alert">{error} <button type="button" className={styles.textButton} onClick={retry}>Retry inbox</button></div>}
+      {items.length > 0 ? <ul className={styles.queueList} aria-label="Conversations">
+        {items.map((item, index) => {
+          const [status, tone] = caseStatus(item)
+          return <li key={item.id}>
+            <button type="button" ref={node => {
+              if (node) buttons.current.set(item.id, node)
+              else buttons.current.delete(item.id)
+            }} tabIndex={item.id === tabbable ? 0 : -1} aria-current={item.id === selected}
+            onFocus={() => setFocused(item.id)} onKeyDown={event => navigate(event, index)}
+            onClick={() => select(item.id)} className={styles.queueRow} data-ticket={item.id}>
+              <span aria-hidden="true" className={styles.avatar}>{initials(item.customer_name) || <UserRound size={17} />}</span>
+              <span className={styles.queueRowText}>
+                <span className={styles.rowTop}>
+                  <strong title={caseName(item)}>{caseName(item)}</strong>
+                  <time dateTime={item.created_at}>{formatTime(item.created_at, 'compact')}</time>
+                </span>
+                <span>{label(item.intent)}</span>
+                {item.vehicle.model && <span className={styles.rowVehicle} title={item.vehicle.model}>{item.vehicle.model}</span>}
+                <span className={styles.rowStatus}>
+                  <span className={styles.pill} data-tone={tone}>{status}</span>
+                  {item.verified_lead && <Tag size={14} className={styles.salesIcon} role="img" aria-label="Sales opportunity" />}
+                </span>
+              </span>
+            </button>
+          </li>
+        })}
+      </ul> : !error && <div className={styles.queueEmpty}>
+        <Inbox size={24} strokeWidth={1.6} aria-hidden="true" />
+        {loading ? <p role="status">Loading the inbox…</p> : tickets.length === 0 && view === views[0] && !search.trim() ? <>
+          <strong>No conversations yet</strong>
+          <p>Imported chats will appear here.</p>
+        </> : <>
+          <strong>No matching conversations</strong>
+          <button className={styles.textButton} type="button" onClick={() => { setView(views[0]); setSearch('') }}>Clear filters</button>
+        </>}
+      </div>}
     </div>
-    {items.length > 0 ? <ul className={styles.queueList} aria-label="Conversations">
-      {items.map((item, index) => {
-        const [status, tone] = caseStatus(item)
-        const initials = item.customer_name?.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('')
-        return <li key={item.id}>
-          <button type="button" ref={node => {
-            if (node) buttons.current.set(item.id, node)
-            else buttons.current.delete(item.id)
-          }} tabIndex={item.id === tabbable ? 0 : -1} aria-current={item.id === selected}
-          onFocus={() => setFocused(item.id)} onKeyDown={event => navigate(event, index)}
-          onClick={() => select(item.id)} className={styles.queueRow} data-ticket={item.id}>
-            <span aria-hidden="true" className={styles.avatar}>{initials || <Inbox size={17} />}</span>
-            <span className={styles.queueRowText}>
-              <strong>{caseName(item)}</strong>
-              <span>{item.vehicle.model || humanize(item.intent)}</span>
-              {item.receipt_id && <small>{item.receipt_id}</small>}
-            </span>
-            <span className={`${styles.pill} ${styles[tone]}`}>{status}</span>
-          </button>
-        </li>
-      })}
-    </ul> : <div className={styles.queueEmpty}>
-      <Inbox size={24} strokeWidth={1.6} aria-hidden="true" />
-      {loading ? <p>Loading the service queue…</p> : error ? <>
-        <p>{error}</p><button className={styles.textButton} onClick={retry}>Retry queue</button>
-      </> : tickets.length === 0 && view === 'All' && !needle ? <>
-        <strong>No conversations yet</strong>
-        <p>Import a thread to add a case.</p>
-      </> : <>
-        <strong>No matching cases</strong>
-        <button className={styles.textButton} onClick={() => { setView('All'); setSearch('') }}>Clear filters</button>
-      </>}
-    </div>}
   </section>
 }
