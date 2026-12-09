@@ -6,6 +6,8 @@ export type Evidence = {
   message_id: string
   quote: string
   rationale: string
+  start?: number
+  end?: number
 }
 export type Turn = {
   id: string
@@ -79,7 +81,8 @@ export type Run = {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, detail: string, public retryAfter: number | null = null) {
+  constructor(public status: number, detail: string, public retryAfter: number | null = null,
+    public starting = false) {
     super(detail)
   }
 }
@@ -87,9 +90,11 @@ export class ApiError extends Error {
 export async function api<T>(path: string, token?: string | null, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers)
   if (token) headers.set('Authorization', `Bearer ${token}`)
+  const timeout = AbortSignal.timeout(20_000)
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   let response: Response
   try {
-    response = await fetch(path, { ...options, headers, cache: 'no-store' })
+    response = await fetch(path, { ...options, signal, headers, cache: 'no-store' })
   } catch (error) {
     if (options.signal?.aborted) throw error
     throw new ApiError(0, 'Connection interrupted. Retry when the service is available.')
@@ -97,8 +102,10 @@ export async function api<T>(path: string, token?: string | null, options: Reque
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     const detail = typeof body?.detail === 'string' ? body.detail : 'The service is unavailable. Try again shortly.'
-    const retryAfter = Number(response.headers.get('Retry-After')) || null
-    throw new ApiError(response.status, detail, retryAfter)
+    const header = response.headers.get('Retry-After')
+    const seconds = header && /^\d+$/.test(header) ? Number(header) : (Date.parse(header ?? '') - Date.now()) / 1000
+    const retryAfter = Number.isFinite(seconds) ? Math.max(0, seconds) : null
+    throw new ApiError(response.status, detail, retryAfter, body?.status === 'starting' && body.workspace === true)
   }
   try {
     return await response.json() as T
@@ -111,11 +118,11 @@ export const stages: Record<Stage, string> = {
   queued: 'Waiting to start',
   extraction: 'Reading the conversation',
   model: 'Resolving an unclear request',
-  customer_lookup: 'Looking up the customer',
-  slot_availability: 'Checking slot availability',
-  create_ticket: 'Saving the service ticket',
-  finalizing: 'Saving evidence and timing',
-  completed: 'Complete',
+  customer_lookup: 'Checking customer details',
+  slot_availability: 'Checking appointment availability',
+  create_ticket: 'Saving service ticket',
+  finalizing: 'Preparing evidence and details',
+  completed: 'Processing complete',
 }
 
 export const destinationLabels: Record<Destination, string> = {
@@ -129,32 +136,48 @@ export function humanize(value: string) {
 }
 
 export function caseName(item: CaseSummary) {
-  return item.customer_name || item.contact || 'Unknown customer'
+  return item.customer_name || 'Customer unverified'
 }
 
-export function caseStatus(item: CaseSummary): [string, 'red' | 'mint' | 'amber' | 'neutral'] {
-  if (item.manager_handoff) return ['Manager review', 'red']
-  if (item.escalated) return ['Escalated', 'red']
-  if (item.receipt_state === 'unconfirmed') return ['Unconfirmed', 'amber']
-  if (item.booking_status === 'awaiting_customer') return ['Awaiting customer', 'amber']
-  if (item.needs_review) return ['Needs review', 'amber']
-  if (item.booking_status === 'booked') return ['Booked', 'mint']
-  return ['Open', 'neutral']
-}
-
-const timeFormatter = new Intl.DateTimeFormat('en-IN', {
-  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata',
+const timeZone = 'Asia/Kolkata'
+const fullTime = new Intl.DateTimeFormat('en-IN', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone,
 })
+const clock = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone })
+const day = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone })
+const monthDay = new Intl.DateTimeFormat('en-IN', { month: 'short', day: 'numeric', timeZone })
 const dateFormatter = new Intl.DateTimeFormat('en-IN', {
-  weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
+  weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
 })
 
-export function formatTime(value: string) {
-  return timeFormatter.format(new Date(value))
+export function formatTime(value: string, variant: 'full' | 'compact' | 'clock' | 'day' = 'full') {
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return 'Time unavailable'
+  const today = new Date()
+  if (variant === 'day') return day.format(date)
+  if (variant === 'clock') return clock.format(date)
+  if (variant === 'compact') {
+    if (day.format(date) === day.format(today)) return clock.format(date)
+    if (day.format(date).slice(-4) === day.format(today).slice(-4)) return monthDay.format(date)
+    return day.format(date)
+  }
+  return fullTime.format(date)
 }
 
 export function formatSlot(slot: Slot) {
   return `${dateFormatter.format(new Date(`${slot.date}T00:00:00Z`))} · ${humanize(slot.window)}`
+}
+
+export function friendlyError(error: unknown, fallback: string) {
+  if (!(error instanceof ApiError)) return fallback
+  switch (error.status) {
+    case 0: return 'Connection interrupted. Try again when the service is available.'
+    case 401: return 'Your workspace session expired.'
+    case 413: return 'This file is larger than 128 KiB. Choose a smaller JSON file.'
+    case 429: return 'The service is busy. Wait a moment and try again.'
+    case 503: return 'The service is temporarily unavailable. Try again shortly.'
+    default: return fallback
+  }
 }
 
 export function formatDuration(ms: number) {

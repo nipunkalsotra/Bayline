@@ -1,3 +1,12 @@
+@font-face {
+  font-family: 'Bayline Devanagari';
+  src: url('/landing/noto-devanagari.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+200C-200D, U+25CC;
+}
+
 :root {
   font-family: 'Geist Variable', Geist, system-ui, sans-serif;
   color: #19212a;

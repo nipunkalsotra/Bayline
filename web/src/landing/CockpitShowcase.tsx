@@ -1,4 +1,4 @@
-import { CarFront, Check, ChevronRight, Inbox, MessageSquare, ShieldAlert } from 'lucide-react'
+import { CalendarCheck, Check, Inbox, Quote, ShieldAlert, Tag } from 'lucide-react'
 import styles from '../Landing.module.css'
 
 const queue = [
@@ -7,16 +7,18 @@ const queue = [
   { initials: 'SK', name: 'Simran K.', subject: 'Vehicle exchange', state: 'Sales opportunity' },
 ]
 
-export function CockpitPreview() {
+function CockpitPreview() {
   return <div className={styles.cockpitPreview} data-reveal>
     <div className={styles.previewTop}>
-      <img src="/brand/bayline-horizontal-light.svg" alt="Bayline" width="117" height="30" />
-      <span>Advisor workspace</span>
-      <span className={styles.previewAvatar} aria-hidden="true">SA</span>
+      <strong>Bayline</strong><span>Advisor Cockpit</span>
     </div>
     <div className={styles.previewGrid}>
+      <div className={styles.previewRail} aria-hidden="true">
+        <img src="/brand/bayline-monogram.svg" alt="" width="23" height="23" />
+        <span><Inbox size={16} /></span><ShieldAlert size={16} /><CalendarCheck size={16} /><Tag size={16} />
+      </div>
       <div className={styles.previewQueue}>
-        <h3><Inbox size={15} aria-hidden="true" /> Service inbox</h3>
+        <h3>Inbox</h3>
         <ul>
           {queue.map(({ initials, name, subject, state }, index) => <li key={initials} data-selected={index === 0}>
             <span className={styles.initials} aria-hidden="true">{initials}</span>
@@ -25,22 +27,22 @@ export function CockpitPreview() {
         </ul>
       </div>
       <div className={styles.previewThread}>
-        <h3><MessageSquare size={15} aria-hidden="true" /> Original conversation</h3>
-        <div className={styles.previewCustomer}><strong>Ananya M.</strong><span>WhatsApp</span></div>
+        <h3>Ananya M.</h3>
+        <div className={styles.previewCustomer}><span>Tata Nexon · Service booking</span></div>
         <blockquote lang="hi-Latn">Hi, meri car ki routine service due hai. <mark>Thursday dopahar service book kar do.</mark></blockquote>
+        <blockquote>The afternoon slot is available.</blockquote>
         <div className={styles.previewBooking}>
-          <Check size={15} aria-hidden="true" /><span><strong>Service booked</strong><br />Thursday · 2:00 PM</span>
+          <Check size={15} aria-hidden="true" /><span><strong>Service booked</strong><br />Thursday · Afternoon</span>
         </div>
       </div>
       <div className={styles.previewDetails}>
-        <h3><CarFront size={16} aria-hidden="true" /> Ticket details</h3>
+        <h3 aria-label="Ticket details"><span>Details</span><span>Activity</span></h3>
         <dl>
           <dt>Vehicle</dt><dd>Tata Nexon</dd>
-          <dt>Intent</dt><dd>Routine service</dd>
-          <dt>Requested slot</dt><dd>Thursday afternoon</dd>
-          <dt>Booking outcome</dt><dd>Confirmed · 2:00 PM</dd>
+          <dt>Service request</dt><dd>Routine service</dd>
+          <dt>Booking status</dt><dd>Thursday afternoon</dd>
         </dl>
-        <div className={styles.previewAction}><ShieldAlert size={14} aria-hidden="true" /> Human review <ChevronRight size={14} aria-hidden="true" /></div>
+        <div className={styles.previewAction}><Quote size={14} aria-hidden="true" /> Supporting evidence</div>
       </div>
     </div>
   </div>
