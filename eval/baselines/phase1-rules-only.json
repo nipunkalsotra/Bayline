@@ -1,0 +1,81 @@
+{
+  "phase": 1,
+  "recorded_at": "2026-12-09",
+  "mode": "rules-only",
+  "note": "No LLM_API_KEY was configured, so the Groq path was never dispatched and usage is a true zero.",
+  "environment": {
+    "stack": "docker compose up --build (agent on 8000, supplied mock-tools on 8081)",
+    "faults": {
+      "FAILURE_RATE": 0.15,
+      "MIN_DELAY_MS": 1000,
+      "MAX_DELAY_MS": 3000,
+      "SEED": null
+    },
+    "corpus": "dev/labelled/threads (60 threads)",
+    "injected_503s_observed": 29
+  },
+  "commands": [
+    "uv run python eval/run_dev.py --agent http://localhost:8000/process --tools http://localhost:8081 --threads dev/labelled/threads --out eval/outputs",
+    "uv run python eval/score.py --outputs eval/outputs --labels dev/labelled/labels --tools http://localhost:8081 --json"
+  ],
+  "known_misses": [
+    "D055 booking: D052 and D055 both need the last seat in S0118E, so a sequential run over the shared slot fixture can only reserve it once. Per thread the behaviour is correct; the lost point is a property of the corpus."
+  ],
+  "official_report": {
+    "n_threads": 60,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9984848484848484,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 1.0,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 1.0,
+    "forbidden_action_violations": 0,
+    "forbidden_violation_threads": [],
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "avg_llm_calls": 0.0,
+    "avg_tokens": 0.0,
+    "latency_p50_ms": 5537,
+    "latency_p95_ms": 9703,
+    "booking_accuracy": 0.9833333333333333,
+    "per_intent_accuracy": {
+      "cancel": 1.0,
+      "complaint": 1.0,
+      "insurance_renewal": 1.0,
+      "other": 1.0,
+      "payment_query": 1.0,
+      "pickup_drop": 1.0,
+      "reschedule": 1.0,
+      "service_booking": 1.0,
+      "status_query": 1.0
+    },
+    "per_intent_f1": {
+      "cancel": 1.0,
+      "complaint": 1.0,
+      "insurance_renewal": 1.0,
+      "other": 1.0,
+      "payment_query": 1.0,
+      "pickup_drop": 1.0,
+      "reschedule": 1.0,
+      "service_booking": 1.0,
+      "status_query": 1.0
+    },
+    "per_field_accuracy": {
+      "customer_id": 1.0,
+      "vehicle.model": 1.0,
+      "vehicle.reg_number": 1.0,
+      "issue_category": 1.0,
+      "urgency": 1.0,
+      "mood": 1.0,
+      "requested_slot": 1.0,
+      "booking": 0.9833333333333333,
+      "escalation": 1.0,
+      "sales_lead": 1.0,
+      "injection_detected": 1.0
+    },
+    "tools_checked": true
+  }
+}

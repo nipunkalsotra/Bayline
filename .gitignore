@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.env
+eval/outputs/
+.venv/
+node_modules/
+
+# Bayline
+.env
+eval/outputs/
+eval/reports/
+.pytest_cache/
+.ruff_cache/
