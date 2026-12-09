@@ -1,12 +1,49 @@
-"""Dealership policy: what may be reserved, what must wait for the customer, what we abstain on."""
+"""Dealership policy: what may be reserved, what waits for the customer, what we abstain on.
+
+The model can propose meaning; only this module decides an action, and only an authorising
+consent state from the customer's own words can reach the reservation path.
+"""
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from agent.contracts import Slot, Ticket, Vehicle
-from agent.extraction.dates import SlotRequest
+from agent.extraction.conversation import ConsentState, SlotState
 from agent.extraction.fields import BOOKING_INTENTS
 
-SLOT_RANGE = ("2027-01-12", "2027-02-06")
+
+class Uncertainty(StrEnum):
+    """Named reasons a ticket is not fully settled; the action-critical ones abstain."""
+
+    INCOMPLETE_SLOT = "INCOMPLETE_SLOT"
+    UNVERIFIED_CONSENT = "UNVERIFIED_CONSENT"
+    AMBIGUOUS_CONSENT = "AMBIGUOUS_CONSENT"
+    UNRESOLVED_DATE = "UNRESOLVED_DATE"
+    CONFLICTING_INTENTS = "CONFLICTING_INTENTS"
+    CONFLICTING_IDENTITY = "CONFLICTING_IDENTITY"
+    AMBIGUOUS_VEHICLE = "AMBIGUOUS_VEHICLE"
+    UNCERTAIN_SALES_INTEREST = "UNCERTAIN_SALES_INTEREST"
+    UNCONFIRMED_WRITE = "UNCONFIRMED_WRITE"
+    UNVERIFIED_LOOKUP = "UNVERIFIED_LOOKUP"
+    UNSUPPORTED_PROPOSAL = "UNSUPPORTED_PROPOSAL"
+    UNREADABLE_TRANSCRIPT = "UNREADABLE_TRANSCRIPT"
+    AMBIGUOUS_MESSAGE_IDS = "AMBIGUOUS_MESSAGE_IDS"
+
+
+# Uncertainty that changes what a human must do before the case is safe to act on. Competing
+# intents and an unclear lead route to the model instead: the precedence rules still answer them,
+# and abstaining would discard an answer we do have.
+ACTION_CRITICAL = frozenset(
+    {
+        Uncertainty.INCOMPLETE_SLOT,
+        Uncertainty.UNVERIFIED_CONSENT,
+        Uncertainty.AMBIGUOUS_CONSENT,
+        Uncertainty.UNRESOLVED_DATE,
+        Uncertainty.CONFLICTING_IDENTITY,
+        Uncertainty.UNCONFIRMED_WRITE,
+        Uncertainty.AMBIGUOUS_MESSAGE_IDS,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -19,21 +56,71 @@ class BookingPlan:
     reason: str
 
 
-def plan_booking(intent: str, request: SlotRequest) -> BookingPlan:
-    """Only a complete, consented slot from the customer authorises a reservation."""
+def plan_booking(intent: str, slot: SlotState, *, identity_conflict: bool = False) -> BookingPlan:
+    """Only a complete slot the customer themselves asked for or accepted authorises a write."""
     if intent not in BOOKING_INTENTS:
         return BookingPlan(None, False, "not_needed", "no slot involved")
-    if not request.complete:
-        return BookingPlan(None, False, "awaiting_customer", "scheduling asked for but not pinned down")
-    if not request.consented:
-        return BookingPlan(None, False, "awaiting_customer", "slot not chosen by the customer")
-    slot = Slot(date=request.date.isoformat(), window=request.window)
-    return BookingPlan(slot, True, "booked", "complete consented slot")
+    if slot.consent is ConsentState.CANCELLED:
+        return BookingPlan(None, False, "not_needed", "the request was withdrawn")
+    requested = Slot(date=slot.date.isoformat(), window=slot.window) if slot.complete else None
+    if not slot.consent.authorises:
+        # The ask is still reported; only the authority to reserve it is withheld.
+        return BookingPlan(requested, False, "awaiting_customer", _waiting_reason(slot))
+    if requested is None:
+        return BookingPlan(None, False, "awaiting_customer", "slot is missing a date or a window")
+    if slot.reference_date is not None and slot.date < slot.reference_date:
+        return BookingPlan(requested, False, "awaiting_customer", "requested date has passed")
+    if identity_conflict:
+        # Two lookups name different customers: preserve the ask, hold the reservation.
+        return BookingPlan(requested, False, "awaiting_customer", "identity evidence conflicts")
+    return BookingPlan(requested, True, "booked", f"consent: {slot.consent}")
 
 
-def should_abstain(plan: BookingPlan, outcome_unknown: bool) -> bool:
-    """Material uncertainty only: an unpinned scheduling ask, or an unverified tool outcome."""
-    return outcome_unknown or (plan.status == "awaiting_customer" and plan.requested is None)
+def _waiting_reason(slot: SlotState) -> str:
+    return {
+        ConsentState.NONE: "scheduling implied but no slot named",
+        ConsentState.INCOMPLETE: "scheduling asked for but not pinned down",
+        ConsentState.MENTIONED_ONLY: "a date was mentioned without asking us to book it",
+        ConsentState.DEALER_PROPOSED: "our offer has not been answered",
+        ConsentState.REJECTED: "the only candidate day was turned down",
+        ConsentState.CONFLICTED: "several live options with no selection",
+        ConsentState.DEFERRED: "the customer said they would confirm later",
+    }.get(slot.consent, str(slot.consent))
+
+
+def assess(
+    slot: SlotState,
+    plan: BookingPlan,
+    *,
+    identity_conflict: bool,
+    ambiguous_vehicle: bool,
+    lookup_unverified: bool,
+    write_unknown: bool,
+    extra: frozenset[str] = frozenset(),
+) -> frozenset[str]:
+    """Collect the named reasons this ticket is unsettled, action-critical or not."""
+    reasons: set[str] = set(extra)
+    if write_unknown:
+        reasons.add(Uncertainty.UNCONFIRMED_WRITE)
+    if identity_conflict:
+        reasons.add(Uncertainty.CONFLICTING_IDENTITY)
+    if ambiguous_vehicle:
+        reasons.add(Uncertainty.AMBIGUOUS_VEHICLE)
+    if lookup_unverified:
+        reasons.add(Uncertainty.UNVERIFIED_LOOKUP)
+    if plan.status == "awaiting_customer" and plan.requested is None:
+        if slot.consent is ConsentState.CONFLICTED:
+            reasons.add(Uncertainty.AMBIGUOUS_CONSENT)
+        elif slot.consent is ConsentState.MENTIONED_ONLY:
+            reasons.add(Uncertainty.UNVERIFIED_CONSENT)
+        else:
+            reasons.add(Uncertainty.INCOMPLETE_SLOT)
+    return frozenset(reasons)
+
+
+def should_abstain(reasons: frozenset[str]) -> bool:
+    """Abstain only for uncertainty a human has to resolve before the case is safe."""
+    return bool(reasons & ACTION_CRITICAL)
 
 
 def ticket_summary(

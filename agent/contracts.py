@@ -1,9 +1,9 @@
 """Typed mirrors of the supplied thread and ticket schemas."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field
 
 Channel = Literal["whatsapp", "sms"]
 Sender = Literal["customer", "dealer"]
@@ -40,6 +40,15 @@ EscalationReason = Literal["angry", "legal_threat", "safety_risk", "none"]
 LeadInterest = Literal["new_car", "exchange", "accessories", "extended_warranty", "none"]
 
 
+def _require_datetime_text(value):
+    if not isinstance(value, (str, datetime)):
+        raise ValueError("timestamps must be RFC 3339 date-time strings")
+    return value
+
+
+Timestamp = Annotated[AwareDatetime, BeforeValidator(_require_datetime_text)]
+
+
 class Message(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -47,7 +56,7 @@ class Message(BaseModel):
     channel: Channel
     sender: Sender
     phone: str
-    ts: datetime
+    ts: Timestamp
     type: MessageType
     text: str
 
@@ -57,7 +66,7 @@ class Thread(BaseModel):
 
     thread_id: str
     dealership: str
-    now: datetime
+    now: Timestamp
     messages: list[Message] = Field(min_length=1)
 
 

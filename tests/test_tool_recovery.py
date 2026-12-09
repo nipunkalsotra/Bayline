@@ -2,6 +2,8 @@
 
 import asyncio
 
+import httpx
+
 from tests.conftest import thread
 
 BOOKING = [
@@ -98,3 +100,37 @@ async def test_idempotency_key_is_stable_and_thread_scoped():
 
     assert idempotency_key("D042") == idempotency_key("D042")
     assert idempotency_key("D042") != idempotency_key("D043")
+
+
+async def test_a_connection_timeout_is_retried_and_never_claims_a_booking(agent, transport, tools_state):
+    """A transport-level timeout is as unknown as a 503, so no receipt may be claimed."""
+
+    def timeout(request: httpx.Request, seen: int) -> httpx.Response | None:
+        if request.url.path == "/create_ticket":
+            raise httpx.ConnectTimeout("timed out", request=request)
+        return None
+
+    transport.rules.append(timeout)
+    body = thread([{"text": "Seltos service Thursday dopahar kar do"}], now=NOW)
+    ticket = (await agent.post("/process", json=body)).json()
+    assert ticket["booking"]["ticket_id"] is None
+    assert ticket["booking"]["slot_id"] is None
+    assert ticket["needs_human"] is True, "an unconfirmed write is action-critical uncertainty"
+    assert tools_state.TICKETS == []
+
+
+async def test_a_slot_that_fills_during_the_run_is_not_quietly_replaced(agent, transport, tools_state):
+    """The customer asked for one slot; a race may not move them to a different one."""
+    body = thread([{"text": "Seltos service Thursday dopahar kar do"}], now=NOW)
+
+    def fill(request: httpx.Request, seen: int) -> httpx.Response | None:
+        if request.url.path == "/create_ticket":
+            tools_state.SLOTS["S0121A"]["booked"] = tools_state.SLOTS["S0121A"]["capacity"]
+        return None
+
+    transport.rules.append(fill)
+    ticket = (await agent.post("/process", json=body)).json()
+    assert ticket["requested_slot"] == {"date": "2027-01-21", "window": "afternoon"}
+    assert ticket["booking"]["status"] == "awaiting_customer"
+    assert ticket["booking"]["slot_id"] is None
+    assert len(tools_state.TICKETS) == 1 and tools_state.TICKETS[0]["slot_id"] is None

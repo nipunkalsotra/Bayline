@@ -10,7 +10,6 @@ from dataclasses import asdict
 import httpx
 
 from agent.contracts import Thread
-from agent.extraction.normalize import customer_messages
 from agent.llm import ModelAdapter
 from agent.settings import Settings
 from agent.workflow import process_thread
@@ -94,8 +93,8 @@ class WorkspaceRunner:
                 on_stage=lambda name: self.store.set_stage(run_id, name),
             )
             self.store.set_stage(run_id, "finalizing")
-            evidence = verified_evidence(thread, ticket, trace.slot_request)
-            customer_turns = customer_messages(thread.messages)
+            evidence = verified_evidence(trace.evidence)
+            customer_turns = [m for m in thread.messages if m.sender == "customer"]
             receipt = ticket.booking.ticket_id
             summary = {
                 "thread_id": ticket.thread_id,

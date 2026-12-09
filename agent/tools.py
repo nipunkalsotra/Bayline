@@ -62,10 +62,11 @@ class ToolClient:
                 raise ToolUnavailable(f"{path}: no time left for an attempt")
             started = asyncio.get_running_loop().time()
             try:
-                response = await self._client.request(
-                    method, f"{self._base}{path}", timeout=timeout, **kwargs
-                )
-            except httpx.HTTPError as exc:
+                async with asyncio.timeout(timeout):
+                    response = await self._client.request(
+                        method, f"{self._base}{path}", timeout=timeout, **kwargs
+                    )
+            except (httpx.HTTPError, TimeoutError) as exc:
                 last = exc
                 outcome = type(exc).__name__
             else:
