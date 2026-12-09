@@ -1,7 +1,6 @@
 """Typed client for the dealership mock tools: bounded retries and one idempotent write."""
 
 import asyncio
-import logging
 import random
 import uuid
 from dataclasses import dataclass, field
@@ -11,8 +10,6 @@ import httpx
 
 from agent.deadline import Deadline
 from agent.settings import Settings
-
-log = logging.getLogger("bayline.tools")
 
 IDEMPOTENCY_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://bayline.dev/trackaroo/ticket")
 TRANSIENT_STATUSES = frozenset({429, 500, 502, 503, 504})
@@ -120,7 +117,7 @@ class ToolClient:
             raise ToolUnavailable(f"/create_ticket: HTTP {response.status_code}")
         receipt = response.json()
         if receipt.get("idempotent_replay"):
-            self._trace.add("/create_ticket", len(self._trace.attempts), "replayed", 0, replay=True)
+            self._trace.attempts[-1].replay = True
         return receipt
 
 

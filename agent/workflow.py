@@ -1,23 +1,23 @@
 """One processing engine: read the thread, resolve fields, decide, write exactly one ticket."""
 
 import asyncio
-import logging
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from time import monotonic
 
 import httpx
 
-from agent.contracts import Booking, Thread, Ticket, Usage
+from agent.contracts import Booking, Slot, Thread, Ticket, Usage
 from agent.deadline import Deadline
 from agent.extraction import fields as rules
-from agent.extraction.dates import resolve_deadline, resolve_requested_slot
+from agent.extraction.dates import SlotRequest, resolve_deadline, resolve_requested_slot
 from agent.extraction.identity import IdentityEvidence, collect_evidence, resolve_vehicle
 from agent.extraction.normalize import customer_messages
 from agent.llm import ModelAdapter, ModelUsage
 from agent.policy import plan_booking, should_abstain, ticket_summary, write_payload
 from agent.settings import Settings
 from agent.tools import SlotFull, ToolClient, ToolTrace, ToolUnavailable, idempotency_key
-
-log = logging.getLogger("bayline.workflow")
 
 MAX_LOOKUPS = 3
 
@@ -43,6 +43,22 @@ class RunTrace:
     model_failures: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     elapsed_ms: int = 0
+    stages_ms: dict[str, int] = field(default_factory=dict)
+    model_usage_available: bool = True
+    slot_request: SlotRequest | None = None
+    confirmed_slot: Slot | None = None
+    customer_name: str | None = None
+
+    @contextmanager
+    def stage(self, name: str, on_stage: Callable[[str], None] | None) -> Iterator[None]:
+        if on_stage is not None:
+            on_stage(name)
+        started = monotonic()
+        try:
+            yield
+        finally:
+            ms = round((monotonic() - started) * 1000)
+            self.stages_ms[name] = self.stages_ms.get(name, 0) + ms
 
 
 async def process_thread(
@@ -50,35 +66,54 @@ async def process_thread(
     client: httpx.AsyncClient,
     settings: Settings,
     adapter: ModelAdapter,
+    *,
+    workspace_id: str | None = None,
+    on_stage: Callable[[str], None] | None = None,
 ) -> tuple[Ticket, RunTrace]:
     deadline = Deadline(settings.request_budget_s, settings.write_reserve_s)
     trace = RunTrace(thread_id=thread.thread_id)
     tools = ToolClient(client, settings, deadline, trace.tools)
     usage = ModelUsage()
 
-    turns = customer_messages(thread.messages)
-    scrubbed = [rules.scrub_injection(m.text) for m in turns]
-    slot_request = resolve_requested_slot(scrubbed, thread.now)
-    signals = rules.build_signals(thread.messages, slot_request)
-    escalation = rules.resolve_escalation(signals)
-    intent = rules.resolve_intent(signals, escalation)
+    with trace.stage("extraction", on_stage):
+        turns = customer_messages(thread.messages)
+        scrubbed = [rules.scrub_injection(m.text) for m in turns]
+        slot_request = resolve_requested_slot(scrubbed, thread.now)
+        trace.slot_request = slot_request
+        signals = rules.build_signals(thread.messages, slot_request)
+        escalation = rules.resolve_escalation(signals)
+        intent = rules.resolve_intent(signals, escalation)
 
-    if _is_unresolved(intent, signals):
-        proposal = await adapter.propose(thread.messages, thread.now.isoformat(), usage, deadline)
-        intent = _merge_proposal(proposal, intent, trace)
+    if adapter.enabled and _is_unresolved(intent, signals):
+        with trace.stage("model", on_stage):
+            proposal = await adapter.propose(thread.messages, thread.now.isoformat(), usage, deadline)
+            intent = _merge_proposal(proposal, intent, trace)
         trace.model_failures = usage.failures
+        trace.model_usage_available = usage.calls == usage.reported_calls
 
-    evidence = collect_evidence(thread.messages)
-    record = await _lookup_identity(tools, evidence, trace)
-    vehicle = resolve_vehicle(record, evidence)
-    mood = rules.resolve_mood(signals, escalation)
-    issue = rules.resolve_issue_category(signals, intent)
-    deadline_date = _deadline_date(intent, signals, scrubbed, thread)
-    urgency = rules.resolve_urgency(signals, escalation, thread.now, deadline_date)
-    lead = rules.resolve_sales_lead(signals)
+    with trace.stage("extraction", on_stage):
+        evidence = collect_evidence(thread.messages)
+    if evidence.phones or evidence.written_regs or evidence.names:
+        with trace.stage("customer_lookup", on_stage):
+            record = await _lookup_identity(tools, evidence, trace)
+    else:
+        record = None
 
-    plan = plan_booking(intent, slot_request)
-    slot_id, status = await _reserve(tools, plan, trace)
+    with trace.stage("extraction", on_stage):
+        trace.customer_name = (record or {}).get("name")
+        vehicle = resolve_vehicle(record, evidence)
+        mood = rules.resolve_mood(signals, escalation)
+        issue = rules.resolve_issue_category(signals, intent)
+        deadline_date = _deadline_date(intent, signals, scrubbed, thread)
+        urgency = rules.resolve_urgency(signals, escalation, thread.now, deadline_date)
+        lead = rules.resolve_sales_lead(signals)
+        plan = plan_booking(intent, slot_request)
+
+    if plan.may_reserve:
+        with trace.stage("slot_availability", on_stage):
+            slot_id, status = await _reserve(tools, plan, trace)
+    else:
+        slot_id, status = None, plan.status
 
     ticket = Ticket(
         thread_id=thread.thread_id,
@@ -101,8 +136,14 @@ async def process_thread(
         ),
     )
     summary = ticket_summary(intent, vehicle, issue, plan, urgency, escalation.escalate)
-    receipt, unknown = await _write_ticket(tools, thread.thread_id, ticket, summary, slot_id, trace)
+    tool_thread_id = thread.thread_id
+    if workspace_id is not None:
+        tool_thread_id = f"workspace-{idempotency_key(f'{workspace_id}:{thread.thread_id}')}"
+    with trace.stage("create_ticket", on_stage):
+        receipt, unknown = await _write_ticket(tools, tool_thread_id, ticket, summary, slot_id, trace)
     _apply_receipt(ticket, receipt, status)
+    if slot_id and ticket.booking.slot_id == slot_id:
+        trace.confirmed_slot = plan.requested
     ticket.needs_human = should_abstain(plan, unknown)
     trace.elapsed_ms = deadline.elapsed_ms()
     return ticket, trace
@@ -194,7 +235,7 @@ async def _write_ticket(
                 trace.notes.append("receipt reused for a concurrent request")
                 return gate.receipt, False
             key = idempotency_key(thread_id)
-            payload = write_payload(ticket, summary, slot_id)
+            payload = {**write_payload(ticket, summary, slot_id), "thread_id": thread_id}
             try:
                 receipt = await tools.create_ticket(payload, key)
             except SlotFull:

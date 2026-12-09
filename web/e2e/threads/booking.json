@@ -1,0 +1,52 @@
+{
+  "thread_id": "PW-BOOKING",
+  "dealership": "Sharma Motors Service, Bengaluru",
+  "now": "2027-01-19T09:04:00+05:30",
+  "messages": [
+    {
+      "id": "original-request",
+      "channel": "whatsapp",
+      "sender": "customer",
+      "phone": "+917232425978",
+      "ts": "2027-01-19T09:00:00+05:30",
+      "type": "text",
+      "text": "Tuesday subah service mil jayegi?"
+    },
+    {
+      "id": "dealer-reply",
+      "channel": "sms",
+      "sender": "dealer",
+      "phone": "+917232425978",
+      "ts": "2027-01-19T09:01:00+05:30",
+      "type": "text",
+      "text": "Tuesday morning is available."
+    },
+    {
+      "id": "customer-update",
+      "channel": "whatsapp",
+      "sender": "customer",
+      "phone": "+917232425978",
+      "ts": "2027-01-19T09:02:00+05:30",
+      "type": "text",
+      "text": "Tuesday nahi, Thursday dopahar kar do."
+    },
+    {
+      "id": "lead",
+      "channel": "whatsapp",
+      "sender": "customer",
+      "phone": "+917232425978",
+      "ts": "2027-01-19T09:03:00+05:30",
+      "type": "voice_note_transcript",
+      "text": "Purani gaadi exchange mein kitna milega?"
+    },
+    {
+      "id": "forwarded",
+      "channel": "whatsapp",
+      "sender": "customer",
+      "phone": "+917232425978",
+      "ts": "2027-01-19T09:04:00+05:30",
+      "type": "forwarded",
+      "text": "<b>Forwarded notice</b>"
+    }
+  ]
+}

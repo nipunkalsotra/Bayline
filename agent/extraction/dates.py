@@ -1,7 +1,7 @@
 """Bounded calendar resolution against thread.now in Asia/Kolkata."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date as Date
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -79,6 +79,8 @@ class SlotRequest:
     window: str | None = None
     # Only resolve_requested_slot sets this: it reads the customer's own words, nothing else.
     consented: bool = False
+    date_source: tuple[int, str] | None = field(default=None, compare=False)
+    window_source: tuple[int, str] | None = field(default=None, compare=False)
 
     @property
     def complete(self) -> bool:
@@ -114,7 +116,9 @@ def _date_hits(text: str, today: Date) -> list[tuple[int, int, int, Date]]:
     """(tier, position, end, date) for every date-like mention; higher tier is more explicit."""
     hits: list[tuple[int, int, int, Date]] = []
     for m in ISO_DATE_RE.finditer(text):
-        hits.append((4, m.start(), m.end(), Date(*map(int, m.groups()))))
+        value = _safe_date(*map(int, m.groups()))
+        if value:
+            hits.append((4, m.start(), m.end(), value))
     for m in DAY_MONTH_RE.finditer(text):
         day, month = int(m.group(1)), MONTHS[m.group(2)]
         year = today.year + (1 if month < today.month else 0)
@@ -127,7 +131,8 @@ def _date_hits(text: str, today: Date) -> list[tuple[int, int, int, Date]]:
         with_year = _safe_date(year, month, day)
         if with_year:
             hits.append((4, m.start(), m.end(), with_year))
-    masked = NOT_A_DATE_RE.sub(lambda m: " " * len(m.group(0)), text)
+    masked = ISO_DATE_RE.sub(lambda m: " " * len(m.group(0)), text)
+    masked = NOT_A_DATE_RE.sub(lambda m: " " * len(m.group(0)), masked)
     for pattern in (ORDINAL_DOM_RE, MARKED_DOM_RE):
         for m in pattern.finditer(masked):
             resolved = _day_of_month(int(m.group(1)), today)
@@ -199,7 +204,7 @@ def resolve_requested_slot(texts: list[str], now: datetime) -> SlotRequest:
     today = thread_today(now)
     current = SlotRequest()
     rejected: set[Date] = set()
-    for raw in texts:
+    for turn, raw in enumerate(texts):
         text = denukta(norm_text(mask_regs(raw)))
         parts = clauses(text)
         requests = [c for c in parts if REQUEST_CLAUSE_RE.search(c)]
@@ -207,16 +212,24 @@ def resolve_requested_slot(texts: list[str], now: datetime) -> SlotRequest:
         for clause in parts:  # a turned-down day stays rejected even outside the request clause
             _collect_rejections(clause, today, rejected)
         found_date = None
+        date_source = current.date_source
         for clause in date_scope:
-            found_date = _pick_date(clause, today, rejected) or found_date
+            if value := _pick_date(clause, today, rejected):
+                found_date = value
+                date_source = (turn, clause)
         found_window = None
+        window_source = current.window_source
         for clause in parts:
-            found_window = _pick_window(clause) or found_window
+            if window := _pick_window(clause):
+                found_window = window
+                window_source = (turn, clause)
         if found_date or found_window:
             current = SlotRequest(
                 date=found_date or current.date,
                 window=found_window or current.window,
                 consented=True,
+                date_source=date_source,
+                window_source=window_source,
             )
     return current
 

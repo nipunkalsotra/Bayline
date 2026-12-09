@@ -12,6 +12,7 @@ dependencies = [
     "tenacity>=9.0",
     "groq>=0.13",
     "tzdata>=2024.2",  # ZoneInfo("Asia/Kolkata") must resolve inside slim images
+    "jsonschema>=4.23",
 ]
 
 [dependency-groups]
@@ -19,7 +20,6 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "ruff>=0.8",
-    "jsonschema>=4.23",
     "requests>=2.32",
 ]
 

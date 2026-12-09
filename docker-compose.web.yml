@@ -1,0 +1,20 @@
+services:
+  mock-tools:
+    ports: !reset []
+  agent:
+    environment:
+      APP_PROFILE: "web"
+      WORKSPACE_DB: "/data/workspace.sqlite3"
+    ports: !reset []
+    volumes:
+      - workspace-data:/data
+  web:
+    build: ./web
+    environment:
+      BAYLINE_API_TARGET: "http://agent:8000"
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - agent
+volumes:
+  workspace-data:

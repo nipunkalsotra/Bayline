@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     mock_tools_url: str = Field(default="http://localhost:8081", alias="MOCK_TOOLS_URL")
+    app_profile: str = Field(default="grading", alias="APP_PROFILE")
+    workspace_db: str = Field(default=".runtime/workspace.sqlite3", alias="WORKSPACE_DB")
 
     llm_provider: str = Field(default="groq", alias="LLM_PROVIDER")
     llm_model: str = Field(default="openai/gpt-oss-20b", alias="LLM_MODEL")

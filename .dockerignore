@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!agent/
+!agent/**/*.py
+!schema/
+!schema/thread.schema.json

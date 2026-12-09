@@ -3,10 +3,9 @@
 Rules-first AI service desk for auto dealerships. Turns WhatsApp and SMS conversations into structured
 service tickets, bookings, and sales leads.
 
-Bayline is built against the **Trackaroo Round 2 Service Desk Agent** brief. Phase 1 — this milestone —
-is the local agent and its verification: one FastAPI service exposing `POST /process`, the supplied mock
-tools, a regression suite, and a measured baseline from the official evaluator. The Service Advisor
-cockpit, the landing page and the hosted deployment belong to later phases.
+Bayline is built against the **Trackaroo Round 2 Service Desk Agent** brief. Phase 2 adds a local
+advisor cockpit and landing page. Imported threads use the same FastAPI workflow and dealership tools
+as the grader's `POST /process` endpoint. The Phase 1 evaluation remains recorded below.
 
 ## What is supplied, and what is Bayline's
 
@@ -24,17 +23,7 @@ revision `5b67e57aa45781c2f3fb5f3281ad393e37728fec`:
 | `mock-tools/` | The dealership tool server, its fixture data and its deliberate faults |
 | `eval/run_dev.py`, `eval/score.py` | The official runner and scorer |
 
-`docker-compose.yml` is the starter file with one Bayline service appended. Everything below is Bayline's
-own work:
-
-| Path | What it is |
-|---|---|
-| `agent/` | The agent: contracts, extraction rules, booking policy, tool client, model adapter |
-| `agent/Dockerfile` | The agent image |
-| `tests/` | Regression tests for the contract, extraction, policy, tool recovery and the model adapter |
-| `pyproject.toml`, `uv.lock` | Pinned dependencies |
-
-## Quick start
+## Grading profile
 
 ```bash
 cp .env.example .env     # optional: add LLM_API_KEY to enable the Groq path
@@ -49,6 +38,82 @@ curl -s -X POST http://localhost:8000/process \
   -H 'content-type: application/json' \
   -d @dev/labelled/threads/D004.json | python3 -m json.tool
 ```
+
+## Local advisor cockpit
+
+From the repo root, use Docker Compose 2.24.4 or newer.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.web.yml up --build
+```
+
+Open [Bayline](http://127.0.0.1:5173/) or go directly to the [advisor cockpit](http://127.0.0.1:5173/app).
+Wait for **Ready**, choose **Import thread**, and select a starter-compatible JSON file such as
+`dev/labelled/threads/D001.json`. Every browser session starts with an empty queue. Refresh keeps the
+queue for the same two-hour session. Handoffs record manager or sales routing in the case history.
+
+Vite proxies `/api` and `/healthz`. The web profile publishes port 5173 on loopback and keeps the
+agent and mock tools on the Compose network. Set an optional Groq key in the server's `.env`.
+SQLite runs in WAL mode in the `workspace-data` volume. The API uses one worker, and the supplied
+mock tools hold their receipts and available slots in memory. Switching profiles or restarting the
+mock tools can reset their state. The cockpit displays the receipt it observed when it processed
+each import.
+
+For local development without Docker, run these commands in three terminals from the repo root.
+
+```bash
+uv run --locked uvicorn --app-dir mock-tools app:app --port 8081 --no-access-log
+APP_PROFILE=web MOCK_TOOLS_URL=http://127.0.0.1:8081 uv run --locked uvicorn agent.main:app --port 8000 --no-access-log
+npm --prefix web ci
+npm --prefix web run dev -- --host 127.0.0.1
+```
+
+### Workspace API
+
+`POST /api/workspaces` creates a session and returns `token` and `expires_at`. The remaining
+workspace endpoints use `Authorization: Bearer <token>`.
+
+| Endpoint | Behavior |
+|---|---|
+| `POST /api/threads` | Imports one JSON object up to 128 KiB. Returns 202 with the existing or newly queued run. A completed re-import returns 200 with the saved result and its original timings. Changed content under the same thread ID returns 409. |
+| `GET /api/runs/{run_id}` | Returns the current stage, queue wait, processing time, and case ID when available. An interrupted run remains failed when re-imported so the tool write is never repeated by an import. |
+| `GET /api/tickets` | Returns the queue with urgent review cases first, then newest first. |
+| `GET /api/tickets/{id}` | Returns the original thread, schema-valid ticket, evidence, timings, receipt state, and handoffs. |
+| `POST /api/tickets/{id}/handoffs` | Accepts `{"destination":"manager"}` or `{"destination":"sales"}`. Repeated handoffs return the original event. Sales requires a verified lead. |
+
+At most one run per workspace and two globally can be active. Busy responses include `Retry-After`.
+Workspace creation is limited to 30 per minute and 100 live sessions. Expired sessions are pruned.
+
+### Browser tests and build
+
+Leave the web profile running on port 5173. Playwright imports the files in `web/e2e/threads/` through
+the browser and checks the real API against the supplied tools.
+
+```bash
+uv run --locked ruff format --check .
+uv run --locked ruff check .
+uv run --locked pytest
+npm --prefix web ci
+npm --prefix web run lint
+npm --prefix web run typecheck
+npm --prefix web run build
+npm --prefix web exec -- playwright install chromium
+npm --prefix web run test:e2e
+```
+
+To use a locally installed Chromium or Chrome, set `PLAYWRIGHT_CHROMIUM_PATH` to its executable.
+`BAYLINE_WEB_URL` defaults to `http://127.0.0.1:5173`.
+
+### Visual references and image
+
+The Bayline blueprint pages 16–17 guided both layouts. Landing patterns came from [Trackaroo](https://www.trackaroo.in/)
+and [Toyotron](https://github.com/anbguye/hackutd-Toyota-Toyotron). Queue and handoff patterns came from
+[Chatwoot](https://github.com/chatwoot/chatwoot) and [SupportFlow](https://github.com/Support-Flow/supportflow-agent).
+
+The workshop photo in `web/public/workshop.webp` and `web/public/workshop-768.webp` was generated with
+OpenAI ImageGen for Bayline and exported locally to WebP. The generation prompt was:
+
+> Use case: photorealistic-natural. Original automotive editorial photograph for Bayline’s dealership landing page, wide landscape 3:2. A clean, working independent Bengaluru dealership service bay, photographed at eye level from behind a graphite unbranded compact SUV at rear three-quarter angle, parked slightly left of center. Side light and warm sunlight through big rectangular industrial windows, concrete floor with restrained amber markings, dark tool cabinets and overhead workshop tubes, one mechanic small in the far-right background. Rich graphite and warm neutral color, realistic texture, moody but readable. Keep lower right clear for HTML that will be added later. Show only the photograph, no overlay, lettering, readable plates, brand marks, or watermark.
 
 ## Phase 1 reproduction
 
@@ -140,8 +205,10 @@ phase, not for this baseline.
 ## Layout
 
 ```
-agent/            FastAPI entry point, workflow, extraction, policy, tools, model adapter
-tests/            Contract, extraction, identity, booking, tool-recovery and adapter tests
+agent/            FastAPI entry point and shared workflow
+agent/workspace/  Workspace API, SQLite persistence, runner and evidence
+web/              Landing, advisor cockpit and Playwright tests
+tests/            Agent and workspace regression suite
 schema/           Supplied thread and ticket schemas
 mock-tools/       Supplied mock tool server and fixtures
 dev/              Supplied practice threads and labels

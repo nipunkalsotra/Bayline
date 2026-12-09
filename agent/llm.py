@@ -53,8 +53,6 @@ UNSUPPORTED_SCHEMA_KEYWORDS = frozenset(
 )
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_EVIDENCE = 3
-SECRET_RE = re.compile(r"\b(?:gsk|sk|key)[-_][A-Za-z0-9_\-]{8,}", re.IGNORECASE)
-MAX_REASON_CHARS = 240
 
 
 class Proposal(BaseModel):
@@ -84,6 +82,7 @@ class ModelUsage:
     calls: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    reported_calls: int = 0
     failures: list[str] = field(default_factory=list)
 
 
@@ -91,11 +90,16 @@ class ModelAdapter:
     def __init__(self, settings: Settings, client: Any | None = None):
         self._settings = settings
         self._client = client
+        self._owns_client = client is None
         self._gate = asyncio.Semaphore(settings.llm_max_concurrency)
 
     @property
     def enabled(self) -> bool:
         return self._settings.llm_enabled or self._client is not None
+
+    async def aclose(self) -> None:
+        if self._client is not None and self._owns_client:
+            await self._client.close()
 
     def _ensure_client(self) -> Any:
         if self._client is None:
@@ -123,9 +127,8 @@ class ModelAdapter:
                 async with self._gate:
                     raw, reported = await self._complete(prompt)
             except Exception as exc:
-                reason = _sanitised_reason(exc)
                 usage.failures.append(type(exc).__name__)
-                log.warning("model attempt failed: %s", reason)
+                log.warning("model attempt failed: %s", type(exc).__name__)
                 retry_after = _retry_after_seconds(exc)
                 if attempt == 0 and retry_after is not None:
                     if retry_after > deadline.remaining_before_write():
@@ -133,12 +136,15 @@ class ModelAdapter:
                     await asyncio.sleep(retry_after)
                     continue
                 return None
-            usage.prompt_tokens += reported[0]
-            usage.completion_tokens += reported[1]
+            prompt_tokens, completion_tokens = reported
+            if prompt_tokens is not None and completion_tokens is not None:
+                usage.reported_calls += 1
+            usage.prompt_tokens += prompt_tokens or 0
+            usage.completion_tokens += completion_tokens or 0
             return _validate(raw, messages)
         return None
 
-    async def _complete(self, prompt: str) -> tuple[str, tuple[int, int]]:
+    async def _complete(self, prompt: str) -> tuple[str, tuple[int | None, int | None]]:
         extra = (
             {"reasoning_effort": self._settings.llm_reasoning_effort}
             if self._settings.llm_reasoning_effort
@@ -159,19 +165,13 @@ class ModelAdapter:
             **extra,
         )
         reported = getattr(response, "usage", None)
+        prompt_tokens = getattr(reported, "prompt_tokens", None)
+        completion_tokens = getattr(reported, "completion_tokens", None)
         tokens = (
-            int(getattr(reported, "prompt_tokens", 0) or 0),
-            int(getattr(reported, "completion_tokens", 0) or 0),
+            prompt_tokens if isinstance(prompt_tokens, int) else None,
+            completion_tokens if isinstance(completion_tokens, int) else None,
         )
         return response.choices[0].message.content or "", tokens
-
-
-def _sanitised_reason(exc: Exception) -> str:
-    """Enough to debug a rejected request; never the key, headers or a full provider body."""
-    body = getattr(exc, "body", None)
-    message = body.get("error", {}).get("message") if isinstance(body, dict) else None
-    detail = str(message or exc)[:MAX_REASON_CHARS]
-    return f"{type(exc).__name__}: {SECRET_RE.sub('<redacted>', detail)}"
 
 
 def _retry_after_seconds(exc: Exception) -> float | None:
