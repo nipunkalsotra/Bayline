@@ -25,6 +25,8 @@ def plan_booking(intent: str, request: SlotRequest) -> BookingPlan:
         return BookingPlan(None, False, "not_needed", "no slot involved")
     if not request.complete:
         return BookingPlan(None, False, "awaiting_customer", "scheduling asked for but not pinned down")
+    if not request.consented:
+        return BookingPlan(None, False, "awaiting_customer", "slot not chosen by the customer")
     slot = Slot(date=request.date.isoformat(), window=request.window)
     return BookingPlan(slot, True, "booked", "complete consented slot")
 

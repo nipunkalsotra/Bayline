@@ -77,6 +77,8 @@ class SlotRequest:
 
     date: Date | None = None
     window: str | None = None
+    # Only resolve_requested_slot sets this: it reads the customer's own words, nothing else.
+    consented: bool = False
 
     @property
     def complete(self) -> bool:
@@ -211,7 +213,11 @@ def resolve_requested_slot(texts: list[str], now: datetime) -> SlotRequest:
         for clause in parts:
             found_window = _pick_window(clause) or found_window
         if found_date or found_window:
-            current = SlotRequest(date=found_date or current.date, window=found_window or current.window)
+            current = SlotRequest(
+                date=found_date or current.date,
+                window=found_window or current.window,
+                consented=True,
+            )
     return current
 
 

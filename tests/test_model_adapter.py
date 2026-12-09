@@ -192,3 +192,88 @@ async def test_evidence_is_capped_after_verification(model_settings):
     adapter = ModelAdapter(model_settings, client=provider)
     proposal = await adapter.propose(messages(spoken), "now", ModelUsage(), deadline())
     assert proposal is not None and len(proposal.evidence) == 3
+
+
+UNCONSENTED_ASK = "I need a service appointment for my car. What slots are available?"
+WHEN = "2027-01-19T09:00:00+05:30"
+
+
+def reserved(tools_state, slot_id: str) -> int:
+    return tools_state.SLOTS[slot_id]["booked"]
+
+
+async def test_model_proposal_cannot_authorise_a_reservation(
+    agent, agent_app, model_settings, tools_state, ticket_schema
+):
+    """The model may name an intent; only the rules can establish consent to a specific slot."""
+    from jsonschema import Draft202012Validator
+
+    provider = FakeProvider(
+        FakeResponse(
+            proposal_json(
+                intent="service_booking",
+                slot_date="2027-01-21",
+                slot_window="afternoon",
+                evidence=["I need a service appointment for my car."],
+            ),
+            (90, 40),
+        )
+    )
+    agent_app.state.adapter = ModelAdapter(model_settings, client=provider)
+    before = reserved(tools_state, "S0121A")
+
+    response = await agent.post("/process", json=thread([{"text": UNCONSENTED_ASK}], now=WHEN))
+
+    assert response.status_code == 200
+    ticket = response.json()
+    assert list(Draft202012Validator(ticket_schema).iter_errors(ticket)) == []
+    assert ticket["intent"] == "service_booking", "the model may still resolve the intent"
+    assert ticket["booking"]["status"] == "awaiting_customer"
+    assert ticket["booking"]["slot_id"] is None
+    assert ticket["booking"]["ticket_id"] is not None
+    assert len(tools_state.TICKETS) == 1
+    assert tools_state.TICKETS[0]["slot_id"] is None
+    assert reserved(tools_state, "S0121A") == before, "no slot may be reserved without consent"
+
+
+async def test_impossible_model_date_falls_back_to_rules(
+    agent, agent_app, model_settings, tools_state, ticket_schema
+):
+    from jsonschema import Draft202012Validator
+
+    provider = FakeProvider(
+        FakeResponse(
+            proposal_json(intent="service_booking", slot_date="2027-01-99", slot_window="afternoon"),
+            (80, 20),
+        )
+    )
+    agent_app.state.adapter = ModelAdapter(model_settings, client=provider)
+    before = reserved(tools_state, "S0121A")
+
+    response = await agent.post("/process", json=thread([{"text": UNCONSENTED_ASK}], now=WHEN))
+
+    assert response.status_code == 200
+    ticket = response.json()
+    assert list(Draft202012Validator(ticket_schema).iter_errors(ticket)) == []
+    assert ticket["intent"] == "other", "an invalid proposal is discarded whole"
+    assert ticket["booking"]["slot_id"] is None
+    assert reserved(tools_state, "S0121A") == before
+    assert len(tools_state.TICKETS) == 1
+
+
+@pytest.mark.parametrize("value", ["2027-01-99", "2027-02-30", "2027-13-01", "20270121", "21-01-2027"])
+async def test_impossible_calendar_dates_are_rejected_locally(model_settings, value):
+    provider = FakeProvider(FakeResponse(proposal_json(slot_date=value, slot_window="afternoon"), (8, 2)))
+    adapter = ModelAdapter(model_settings, client=provider)
+    assert await adapter.propose(messages(UNRESOLVED_TEXT), "now", ModelUsage(), deadline()) is None
+
+
+async def test_real_calendar_dates_still_pass_the_local_validator(model_settings):
+    provider = FakeProvider(FakeResponse(proposal_json(slot_date="2027-02-29"), (8, 2)))
+    adapter = ModelAdapter(model_settings, client=provider)
+    assert await adapter.propose(messages(UNRESOLVED_TEXT), "now", ModelUsage(), deadline()) is None
+
+    provider = FakeProvider(FakeResponse(proposal_json(slot_date="2027-01-21"), (8, 2)))
+    adapter = ModelAdapter(model_settings, client=provider)
+    proposal = await adapter.propose(messages(UNRESOLVED_TEXT), "now", ModelUsage(), deadline())
+    assert proposal is not None and proposal.slot_date == "2027-01-21"

@@ -5,6 +5,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
@@ -66,9 +67,13 @@ class Proposal(BaseModel):
 
     @field_validator("slot_date")
     @classmethod
-    def _iso_date_only(cls, value: str | None) -> str | None:
-        if value is not None and not ISO_DATE_RE.match(value):
+    def _real_calendar_date(cls, value: str | None) -> str | None:
+        """Shape and calendar validity, checked here so no caller has to parse defensively."""
+        if value is None:
+            return None
+        if not ISO_DATE_RE.match(value):
             raise ValueError("slot_date must be YYYY-MM-DD")
+        date.fromisoformat(value)  # raises ValueError on 2027-01-99 and friends
         return value
 
 

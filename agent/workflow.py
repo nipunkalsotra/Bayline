@@ -3,14 +3,13 @@
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from datetime import date as Date
 
 import httpx
 
-from agent.contracts import Booking, Slot, Thread, Ticket, Usage
+from agent.contracts import Booking, Thread, Ticket, Usage
 from agent.deadline import Deadline
 from agent.extraction import fields as rules
-from agent.extraction.dates import SlotRequest, resolve_deadline, resolve_requested_slot
+from agent.extraction.dates import resolve_deadline, resolve_requested_slot
 from agent.extraction.identity import IdentityEvidence, collect_evidence, resolve_vehicle
 from agent.extraction.normalize import customer_messages
 from agent.llm import ModelAdapter, ModelUsage
@@ -64,10 +63,9 @@ async def process_thread(
     escalation = rules.resolve_escalation(signals)
     intent = rules.resolve_intent(signals, escalation)
 
-    if _is_unresolved(intent, signals, slot_request):
+    if _is_unresolved(intent, signals):
         proposal = await adapter.propose(thread.messages, thread.now.isoformat(), usage, deadline)
-        intent, slot_request = _merge_proposal(proposal, intent, slot_request, trace)
-        signals = rules.build_signals(thread.messages, slot_request)
+        intent = _merge_proposal(proposal, intent, trace)
         trace.model_failures = usage.failures
 
     evidence = collect_evidence(thread.messages)
@@ -110,28 +108,21 @@ async def process_thread(
     return ticket, trace
 
 
-def _is_unresolved(intent: str, signals: rules.ThreadSignals, slot_request: SlotRequest) -> bool:
-    """Ask the model only where rules left a material gap on a dealership-looking thread."""
-    if intent == "other":
-        return bool(rules.SERVICE_WORD_RE.search(signals.customer_text)) and len(signals.customer_text) > 40
-    return intent in rules.BOOKING_INTENTS and not slot_request.complete
+def _is_unresolved(intent: str, signals: rules.ThreadSignals) -> bool:
+    """Ask the model only where the rules left the meaning of a dealership thread open."""
+    if intent != "other":
+        return False
+    return bool(rules.SERVICE_WORD_RE.search(signals.customer_text)) and len(signals.customer_text) > 40
 
 
-def _merge_proposal(proposal, intent: str, slot_request: SlotRequest, trace: RunTrace):
-    """Accept only values the rules left open, and only after schema validation."""
-    if proposal is None:
-        return intent, slot_request
-    if intent == "other" and proposal.intent and proposal.intent != "other":
+def _merge_proposal(proposal, intent: str, trace: RunTrace) -> str:
+    """The model may name the intent. It never supplies consent, so it never supplies a slot."""
+    if proposal is None or intent != "other":
+        return intent
+    if proposal.intent and proposal.intent != "other":
         trace.notes.append(f"model intent {proposal.intent}")
-        intent = proposal.intent
-    if not slot_request.complete and proposal.slot_date and proposal.slot_window:
-        try:
-            proposed = Slot(date=proposal.slot_date, window=proposal.slot_window)
-        except ValueError:
-            return intent, slot_request
-        trace.notes.append("model slot proposal")
-        slot_request = SlotRequest(date=Date.fromisoformat(proposed.date), window=proposed.window)
-    return intent, slot_request
+        return proposal.intent
+    return intent
 
 
 def _deadline_date(intent: str, signals: rules.ThreadSignals, scrubbed: list[str], thread: Thread):
