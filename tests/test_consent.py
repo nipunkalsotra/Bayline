@@ -152,7 +152,7 @@ def test_abstention_is_reserved_for_uncertainty_a_human_must_resolve():
         lookup_unverified=False,
         write_unknown=False,
     )
-    assert Uncertainty.INCOMPLETE_SLOT in critical and should_abstain(critical)
+    assert Uncertainty.SLOT_UNDETERMINED in critical and should_abstain(critical)
 
     cosmetic = assess(
         state,

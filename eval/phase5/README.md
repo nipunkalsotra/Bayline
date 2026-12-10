@@ -32,6 +32,7 @@ Each completed run contains exact inputs, official response records, the mock ti
 
 ## Records
 
+- [Stage B release review](../PHASE5_STAGE_B.md)
 - [Phase 5 release validation](../PHASE5_RELEASE_VALIDATION.md)
 - [Anti-overfitting audit](ANTI_OVERFITTING.md)
 - [Run index](results.json)

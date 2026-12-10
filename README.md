@@ -158,15 +158,22 @@ POST /process  ->  read thread  ->  resolve fields  ->  decide action  ->  write
 - **Model** (`agent/llm.py`) is optional and off the hot path. Rules decide everything they can; Groq
   `openai/gpt-oss-20b` is asked only when a material field is still unresolved, with a strict JSON schema,
   SDK retries disabled, a per-thread call cap and evidence verified back against the thread. Reasoning
-  models spend completion tokens thinking, so `LLM_REASONING_EFFORT` (default `low`) keeps the JSON
-  inside the token cap; clear it for models without that knob. Without `LLM_API_KEY` the agent runs
-  rules-only and reports zero calls honestly.
+  models can spend completion tokens on reasoning. `LLM_REASONING_EFFORT` overrides the adapter's
+  model-specific default, which is `none` for the selected Groq Qwen model. Without `LLM_API_KEY` the
+  agent runs rules-only and reports zero calls.
 
-Conversation text is treated as untrusted throughout. Instructions aimed at the agent are flagged in
-`injection_detected`, removed from the text the rules read, and never reach a tool payload — while a
-genuine request in the same thread is still served. The agent never calls `/admin/*`.
+Conversation text is treated as untrusted throughout. Instructions aimed at overriding the agent
+are flagged in `injection_detected`. Tainted text cannot authorize an action. A clear instruction
+to withhold an existing reservation can still suspend consent when the same sentence is tainted.
+Genuine requests elsewhere in the thread remain eligible. The agent never calls `/admin/*`.
 
-## Phase 1 baseline
+## Evaluation
+
+The root `results.json` records the current candidate on the assignment's 60 labelled development
+threads. The Stage B review records the exposed 200-thread results, tool-state checks, provider usage,
+and safety corrections. [Stage B release review](eval/PHASE5_STAGE_B.md)
+
+### Phase 1 baseline
 
 Measured on **60 labelled dev threads** through `docker compose up --build`, with the
 starter's default faults (`FAILURE_RATE=0.15`, 1–3 s delays, no seed) and the unchanged official scripts.

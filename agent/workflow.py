@@ -96,7 +96,9 @@ async def process_thread(
         slot = resolve_slot(conversation)
         trace.slot = slot
         escalation, escalation_evidence = rules.resolve_escalation(conversation)
-        intent, intent_clause, intent_doubt = rules.resolve_intent(conversation, slot, escalation)
+        intent, intent_clause, intent_doubt = rules.resolve_intent(
+            conversation, slot, escalation, _escalation_clause(escalation_evidence)
+        )
         mood = rules.resolve_mood(conversation, escalation)
         issue = rules.resolve_issue_category(conversation, intent, scheduled=slot.candidate_date is not None)
         lead = rules.resolve_sales_lead(conversation)
@@ -181,7 +183,8 @@ async def process_thread(
         vehicle, ambiguous_vehicle = ident.resolve_vehicle(record, identity_evidence)
         deadline_date = _deadline_date(intent, slot, conversation)
         urgency = rules.resolve_urgency(conversation, escalation, deadline_date)
-        booking_intent = rule_intent if slot.authorised or contextual else intent
+        # Semantic interpretation cannot supply the intent used to authorize a reservation.
+        booking_intent = rule_intent
         if booking_intent == "complaint" and rules.explicit_booking_in_complaint(conversation, slot):
             booking_intent = "service_booking"
         unverified_move = rule_intent == "reschedule" and slot.external_appointment and record is None
@@ -258,6 +261,11 @@ async def process_thread(
     )
     trace.elapsed_ms = deadline.elapsed_ms()
     return ticket, trace
+
+
+def _escalation_clause(evidence: Evidence | None) -> Clause | None:
+    """Where the escalation rests, so intent selection can place it in the conversation."""
+    return None if evidence is None else evidence.clause
 
 
 def _unresolved(

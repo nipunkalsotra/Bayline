@@ -21,7 +21,14 @@ from agent.extraction.dates import (
     shift_for_next_week,
     window_hits,
 )
-from agent.extraction.evidence import Authority, Clause, Conversation, Polarity, Temporal
+from agent.extraction.evidence import (
+    CLAUSE_NEGATION_RE,
+    Authority,
+    Clause,
+    Conversation,
+    Polarity,
+    Temporal,
+)
 from agent.extraction.identity import REG_RE, norm_reg, vehicle_mentions
 
 
@@ -121,6 +128,40 @@ DEFERRAL_RE = re.compile(
     r"|\bconfirm (?:tomorrow|after|once)\b|\bcheck (?:first|later)\b"
     r"|\b(?:once|after) (?:i|we) (?:confirm|check|decide)\b|पता कर(?:के)?"
 )
+# --- revocation of authority ------------------------------------------------------------------
+# Granting authority is modelled as a positive act; withdrawing it has to be one too, or the
+# authority outlives the instruction that created it. Three structures withdraw it, none of
+# which depends on how a particular auxiliary is spelled:
+#
+#   1. a directive to us turned negative, with no replacement day ("abhi mat kijiye");
+#   2. an explicit halt ("rukiye", "hold on");
+#   3. the customer keeping the decision for themselves ("main kal batata hoon").
+#
+# (1) is read off the clause's own polarity and imperative target, so it needs no vocabulary at
+# all. (3) is read as first person + a deciding verb + a forward-looking marker, because the
+# auxiliary varies far more than any of the three ("batata hoon/hun/hu", "bata dunga",
+# "bataungi"), which is exactly how a one-vowel difference used to decide whether we booked.
+HALT_RE = re.compile(
+    r"\bruk\w*\b|\bthehr\w*\b|रुक|ठहर|\bhold (?:on|off)\b|\bwait\b|\bstop\b|\bpause\b"
+    r"|\babhi nahi+n?\b|अभी नहीं|\bone (?:sec|second|minute)\b|\bzara\b"
+)
+# Devanagari vowel signs are combining marks, so \b does not sit where it looks like it should;
+# these alternatives are matched without word boundaries, as the rest of this module does.
+# Deictic "not now": a closed class of time adverbs that can stand inside a bare instruction
+# without giving it an object of its own.
+IMMEDIACY_RE = re.compile(r"\babhi\b|\bfilhal\b|\bfilhaal\b|\bnow\b|\byet\b|\baaj\b|\btoday\b|अभी|फिलहाल|आज")
+FIRST_PERSON_RE = re.compile(r"\b(?:main|mai|mein|hum|ham|i|we)\b|\b(?:i|we)'?ll\b|मैं|मुझ|हम")
+DECIDING_VERB_RE = re.compile(
+    r"\bbata\w*\b|बता|\bconfirm\w*\b|\bdekh\w*\b|देख|\bcheck\w*\b|\bpata kar\w*\b|पता कर"
+    r"|\bsoch\w*\b|सोच|\bdecide\b|\blet you know\b|\binform\b|\bget back\b|\brevert\b|\bpooch\w*\b|पूछ"
+)
+# What makes a deciding verb a promise rather than a report: it points at a later moment.
+FORWARD_MARKER_RE = re.compile(
+    r"\b(?:kal|parson|parso|baad|later|tomorrow|tonight|shaam|evening|afterwards|then|phir"
+    r"|soon|jald|abhi nahi+n?|first|pehle)\b|कल|परसों|बाद|शाम|फिर|जल्द|पहले"
+    r"|\b\w*(?:unga|ungi|oonga|oongi|enge|ayenge|aunga|aungi)\b"
+    r"|\bwill\b|\b(?:i|we)'?ll\b|\bgoing to\b|\bgonna\b"
+)
 AVAILABILITY_ENQUIRY_RE = re.compile(
     r"\bavailab\w*\b|\bkhali\b|खाली|\bwhat (?:slots?|appointments?|times?|days?)\b|\bkab (?:khali|free)\b"
     r"|\bfree hai\b|\bkitne baje\b|\bopen (?:hai|ho|rehta)\b|\bkaunse din\b|\bkon se din\b|\bslots? hai\b"
@@ -135,7 +176,7 @@ ACTIVE_VERB_RE = re.compile(
 )
 CONDITIONAL_RE = re.compile(
     r"^\s*(?:if(?! possible\b)|agar|यदि|अगर)\b|\b(?:may|might|could possibly|probably)\s+"
-    r"(?:bring|drop|come|visit|book|schedule)\b|\bif (?:you|they|the dealer|the workshop) "
+    r"(?:bring|drop|come|visit|book|schedule)\b|\bonly if\b|\bif (?:you|they|the dealer|the workshop) "
     r"(?:do|offer|have|can provide|agree)\b"
 )
 EXPLICIT_ACCEPT_RE = re.compile(
@@ -177,6 +218,17 @@ NO_RESERVATION_RE = re.compile(
     r"(?:needed|required|necessary)\b|\b(?:slot|appointment|booking)\b.{0,15}"
     r"\b(?:nahi chahiye|book mat kar\w*)\b|(?:स्लॉट|बुकिंग).{0,15}(?:नहीं चाहिए|मत बनाइए)"
 )
+WITHDRAW_DIRECTIVE_RE = re.compile(
+    r"^(?:(?:please|kindly)\s+)?(?:"
+    r"(?:do not|don'?t)\s+(?:go ahead|proceed|go through)"
+    r"(?:\s+(?:with\s+)?(?:it|that|(?:the|my|our) (?:service |workshop )?"
+    r"(?:booking|appointment|reservation|slot)))?(?:\s+(?:for now|just yet|yet|now|please))?"
+    r"|(?:leave|keep)\s+.+?\s+un(?:booked|reserved|scheduled)(?:\s+for now)?"
+    r")$"
+)
+CONTINUE_DIRECTIVE_RE = re.compile(
+    r"^(?:(?:please|kindly)\s+)?(?:go ahead|proceed)(?:\s+with\s+(?:it|that))?(?:\s+please)?$"
+)
 SELF_COLLECTION_RE = re.compile(
     r"\b(?:come|visit|stop by)\b.{0,45}\b(?:to collect|to pick up)\b"
     r"|\bi(?: will|'ll) (?:collect|pick up) (?:it|my|the)\b"
@@ -186,7 +238,7 @@ SALES_CONSIDERATION_RE = re.compile(
     r"|नई (?:गाडी|कार)|एक्सचेंज"
 )
 EXPLICIT_BOOKING_RE = re.compile(
-    r"\b(?:book|reserve|schedule) (?:a |the |my |our |me |us )?(?:slot|appointment|service)\b"
+    r"\b(?:book|reserve|schedule) (?:a |the |my |our |me |us )?(?:same )?(?:slot|appointment|service)\b"
     r"|\b(?:slot|appointment)\b.{0,22}\b(?:book|confirm|pakka|rakh)\w*\b"
     r"|\bbook (?:kar|kijiy)\w*\b|बुक\s*(?:कर\s*)?(?:दो|दीजिए|दीजिये|दें|देना)"
 )
@@ -233,6 +285,9 @@ class SlotState:
     candidate_date: Date | None = None  # the day in play, even where consent is withheld
     reference_date: Date | None = None
     required_registration: str | None = None
+    # Whether the customer put any time expression in play at all, however it resolved. This
+    # separates "we could not work out which slot they meant" from "they have not named one".
+    temporal_named: bool = False
 
     @property
     def complete(self) -> bool:
@@ -267,6 +322,7 @@ class _Builder:
     enquiry_only: bool = False
     this_week: bool = False
     ambiguous_weekday: bool = False
+    temporal_named: bool = False
 
     def complete(self) -> bool:
         return self.date is not None and self.window is not None
@@ -299,7 +355,8 @@ def resolve_slot(conversation: Conversation) -> SlotState:
         if authority is Authority.DEALER:
             _read_dealer_turn(builder, clauses, spans)
         else:
-            _read_customer_turn(builder, clauses, spans, message.phone)
+            conditional = _conditional_clauses(clauses, conversation.sentences[message.id])
+            _read_customer_turn(builder, clauses, spans, message.phone, conditional)
     if (builder.date, builder.window) in builder.unavailable and builder.consent.authorises:
         builder.consent = ConsentState.DEFERRED
     return _freeze(builder)
@@ -381,6 +438,114 @@ def _subject(clause: Clause) -> frozenset[str]:
     return frozenset(vehicle_mentions(clause.text))
 
 
+def _keeps_the_decision(clause: Clause) -> bool:
+    """The customer says they will come back with the answer, so the answer is not ours yet.
+
+    First person, a deciding verb and a forward-looking marker, all three. "Main bata raha hoon
+    ki brake fail ho gaya" reports something and is not a deferral; "main kal batata hoon" and
+    "dekh ke bataungi" both defer, and neither has to share an auxiliary spelling to do so.
+    """
+    if clause.temporal is not Temporal.CURRENT or clause.clause_past:
+        return False
+    return bool(
+        FIRST_PERSON_RE.search(clause.text)
+        and DECIDING_VERB_RE.search(clause.text)
+        and FORWARD_MARKER_RE.search(clause.text)
+    )
+
+
+def _halts(clause: Clause) -> bool:
+    """An explicit "stop, not now" aimed at us, as opposed to a day the customer cannot make.
+
+    A halt is an instruction to the other party, so it has no first-person subject: "rukiye"
+    tells us to stop, while "I will wait to hear" reports what the customer intends to do and
+    withdraws nothing. Without that distinction a polite closing line revoked authority. Tense
+    matters for the same reason: "6 ghante wait karaya tha" is a grievance about a past visit.
+    """
+    if clause.temporal is not Temporal.CURRENT or FIRST_PERSON_RE.search(clause.text):
+        return False
+    return any(
+        not clause.negated(match.start(), match.end()) and not clause.historical(match.start(), match.end())
+        for match in HALT_RE.finditer(clause.text)
+    )
+
+
+def _instructs_us(clause: Clause) -> bool:
+    """An operative directive in a clause that supplied or explicitly accepted a slot."""
+    if clause.temporal is not Temporal.CURRENT or CONDITIONAL_RE.search(clause.text):
+        return False
+    directives = list(IMPERATIVE_RE.finditer(clause.text))
+    return any(
+        not clause.negated(m.start(), m.end()) and not clause.historical(m.start(), m.end())
+        for m in directives
+    )
+
+
+def _explicit_withdrawal(clause: Clause) -> bool:
+    """Recognize a current directive that stops a booking already in play."""
+    if clause.temporal is not Temporal.CURRENT or CONDITIONAL_RE.search(clause.text):
+        return False
+    if WITHDRAW_DIRECTIVE_RE.fullmatch(clause.text.strip()):
+        return True
+    if not clause.injected or not SCHEDULING_ACTION_RE.search(clause.text):
+        return False
+    directives = list(ACTIVE_VERB_RE.finditer(clause.text))
+    return bool(directives) and all(
+        clause.negated(m.start(), m.end()) and not clause.historical(m.start(), m.end()) for m in directives
+    )
+
+
+def _live_deferral(clause: Clause) -> re.Match[str] | None:
+    """A deferral marker the customer actually means, now.
+
+    This check used to accept any match anywhere in the clause, which made it the one signal in
+    the module exempt from the polarity and tense tests every other signal passes. It cost real
+    bookings: "confusion mat kijiye" tells us *not* to be confused, and "soch raha tha kal subah
+    kar lun? Nahi, aaj dopahar hi theek hai" is a thought the same turn retracts.
+
+    Negation inside the marker itself ("not sure") is not evidence against it, so only negators
+    lying outside the match are considered.
+    """
+    for match in DEFERRAL_RE.finditer(clause.text):
+        outside = replace(
+            clause,
+            clause_negated=False,
+            negators=tuple(
+                span for span in clause.negators if span[1] <= match.start() or span[0] >= match.end()
+            ),
+        )
+        if outside.negated(match.start(), match.end()):
+            continue
+        if clause.historical(match.start(), match.end()):
+            continue
+        return match
+    return None
+
+
+def _negated_imperative(clause: Clause) -> bool:
+    """A bare instruction to us, negated, and about nothing but itself.
+
+    "Abhi mat kijiye" countermands what we were told to do. "Confusion mat kijiye" is also a
+    negated instruction addressed to us, but it carries an object of its own and is about that
+    object, so the difference is whether anything is left in the clause once the instruction,
+    its negation and the time adverb are accounted for.
+    """
+    directives = list(IMPERATIVE_RE.finditer(clause.text))
+    if not directives or not all(clause.negated(m.start(), m.end()) for m in directives):
+        return False
+    covered = [
+        *(m.span() for m in directives),
+        *clause.negators,
+        *(m.span() for m in CLAUSE_NEGATION_RE.finditer(clause.text)),
+        *(m.span() for m in IMMEDIACY_RE.finditer(clause.text)),
+        *(m.span() for m in HALT_RE.finditer(clause.text)),
+    ]
+    return all(
+        any(lo < token.end() and token.start() < hi for lo, hi in covered)
+        for token in SLOT_TOKEN_RE.finditer(clause.text)
+    )
+
+
 def _contradictory_weekday(hits: list[DateHit]) -> bool:
     explicit = {hit.value.weekday() for hit in hits if hit.tier >= 3 and not hit.negated}
     weekdays = {hit.value.weekday() for hit in hits if hit.tier == 1 and not hit.negated}
@@ -456,25 +621,66 @@ def _matches_offered_window(
     )
 
 
-def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: str) -> None:
+def _conditional_clauses(clauses: list[Clause], sentences: tuple[tuple[int, int], ...]) -> set[Clause]:
+    """Keep a booking instruction attached to an unmet condition in the same sentence."""
+    conditional = set()
+    for start, end in sentences:
+        members = [clause for clause in clauses if start <= clause.start < end]
+        if any(
+            not clause.injected and not clause.clause_past and CONDITIONAL_RE.search(clause.text)
+            for clause in members
+        ):
+            conditional.update(members)
+    return conditional
+
+
+def _read_customer_turn(
+    builder: _Builder, clauses: list[Clause], spans, phone: str, conditional: set[Clause]
+) -> None:
     """Carry compatible fragments of an active request and keep authority attached to it."""
     entry_consent = builder.consent
     entry_source = builder.consent_source
     entry_date = builder.date
     turn_text = " ".join(clause.text for clause in clauses)
     deferrals: list[tuple[Clause, frozenset[str]]] = []
+    revocations: list[tuple[Clause, frozenset[str]]] = []
     accepted: Clause | None = None
+    reaffirmed: Clause | None = None
     conflict = False
     keeping_existing = False
     turn_day = builder.today
     for clause in clauses:
+        subject = _subject(clause)
+        # A clause sharing a sentence with injected text cannot grant authority. An explicit
+        # instruction to withhold an existing booking can still remove authority.
+        if (
+            builder.consent in _Builder.HOLDS_SLOT or builder.proposal[0] is not None
+        ) and _explicit_withdrawal(clause):
+            revocations.append((clause, subject))
         if clause.injected:
             continue
-        subject = _subject(clause)
-        if DEFERRAL_RE.search(clause.text) and not (
-            SALES_CONSIDERATION_RE.search(clause.text) and not EXPLICIT_BOOKING_RE.search(clause.text)
-        ):
-            deferrals.append((clause, subject))
+        same_subject = not subject or not builder.subject or bool(subject & builder.subject)
+        if clause in conditional:
+            marker = CONDITIONAL_RE.search(clause.text)
+            directive = clause.text[: marker.start()] if marker else clause.text
+            if same_subject and (
+                EXPLICIT_BOOKING_RE.search(clause.text) or CONTINUE_DIRECTIVE_RE.fullmatch(directive.strip())
+            ):
+                # A conditional amendment to this booking also suspends any existing consent.
+                deferrals.append((clause, subject))
+            continue
+        sales_only = SALES_CONSIDERATION_RE.search(clause.text) and not EXPLICIT_BOOKING_RE.search(
+            clause.text
+        )
+        deferral = _live_deferral(clause)
+        withdrawing = deferral or _keeps_the_decision(clause) or _halts(clause)
+        if withdrawing and not sales_only:
+            if deferral is not None:
+                deferrals.append((clause, subject))
+            elif builder.consent in _Builder.HOLDS_SLOT or builder.proposal[0] is not None:
+                # Nothing is withdrawn where nothing was granted: a thread that never put a slot
+                # in play is unaffected, so a closing "I'll wait to hear" stays a closing line.
+                revocations.append((clause, subject))
         if (
             clause.temporal is Temporal.HYPOTHETICAL
             or CONDITIONAL_RE.search(clause.text)
@@ -520,6 +726,8 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             None if builder.ambiguous_weekday else builder.date,
             scheduling=bool(request_markers),
         )
+        if hits or windows:
+            builder.temporal_named = True
         live_hits = [hit for hit in hits if not hit.historical]
         action_markers = list(ACTIVE_VERB_RE.finditer(clause.text)) or request_markers
         rejecting = bool(
@@ -530,9 +738,25 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
         if rejecting and builder.proposal_sources:
             _clear_proposal(builder)
         accept_match = EXPLICIT_ACCEPT_RE.search(clause.text)
-        if accept_match and not rejecting and not clause.historical(accept_match.start(), accept_match.end()):
+        if (
+            accept_match
+            and same_subject
+            and not rejecting
+            and not clause.historical(accept_match.start(), accept_match.end())
+        ):
             # Acknowledgement alone does not accept an offer or reactivate a deferred request.
             accepted = clause
+        if (
+            entry_consent is ConsentState.DEFERRED
+            and same_subject
+            and not rejecting
+            and IMPERATIVE_RE.search(clause.text)
+            and (SCHEDULING_ACTION_RE.search(clause.text) or ANAPHORIC_DAY_RE.search(clause.text))
+            and not clause.historical(0, len(clause.text))
+        ):
+            # Coming back and telling us to go ahead on the slot already on the table restores
+            # the authority the deferral suspended. It never creates one that was never granted.
+            reaffirmed = clause
 
         if names_existing or (
             builder.date is not None
@@ -546,6 +770,21 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
         if names_existing and stated and not builder.subject and subject and not rejecting:
             builder.subject = subject
         if stated or clause.clause_past:
+            if (
+                names_existing
+                # EXISTING_BOOKING_RE also matches bare anaphora ("usko", "the existing one"),
+                # which can point at a relative or a warranty. The clause has to name the
+                # appointment itself before it can be read as reconfirming one.
+                and SCHEDULING_ACTION_RE.search(clause.text)
+                and not rejecting
+                and builder.consent.authorises
+                and {hit.value for hit in live_hits} <= ({builder.date} if builder.date else set())
+                and {window.value for window in windows} <= ({builder.window} if builder.window else set())
+            ):
+                # The customer refers to the appointment as one that already exists and names
+                # nothing new. Re-stating a booking you already hold is not a request to make
+                # another one, so this stops the reservation path rather than re-entering it.
+                revocations.append((clause, subject))
             continue
         if AVAILABILITY_ENQUIRY_RE.search(clause.text) and not imperative:
             builder.enquiry_only = True
@@ -564,16 +803,30 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
                 builder.window = None
                 builder.window_source = None
         if rejecting:
+            negated_directive = bool(
+                action_markers and all(clause.negated(m.start(), m.end()) for m in action_markers)
+            )
             if (
                 not live_hits
                 and not windows
                 and SCHEDULING_ACTION_RE.search(clause.text)
-                and action_markers
-                and all(clause.negated(m.start(), m.end()) for m in action_markers)
-                and (not subject or not builder.subject or subject & builder.subject)
+                and negated_directive
+                and same_subject
             ):
                 _clear_request(builder)
                 builder.consent = ConsentState.REJECTED
+            elif (
+                not live_hits
+                and not windows
+                and same_subject
+                and _negated_imperative(clause)
+                and (builder.consent in _Builder.HOLDS_SLOT or builder.proposal[0] is not None)
+            ):
+                # "Abhi mat kijiye": an instruction to *us*, negated, naming no replacement day.
+                # The clause need not repeat the word "booking" for authority to be withdrawn.
+                # A first-person refusal ("mujhe kuch nahi chahiye") is deliberately excluded:
+                # it declines something offered, it does not countermand what we were told to do.
+                revocations.append((clause, subject))
             continue
         dates = [hit for hit in live_hits if not hit.negated and hit.start not in constrained]
         windows = [w for w in windows if not w.negated and (-w.start - 1) not in constrained]
@@ -599,14 +852,21 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             conflict = True
             continue
 
+        # A clause in which the customer keeps the decision ("main kal batata hoon") does not
+        # also hand us a slot: the day inside it is when they will answer, not when to book.
+        # It may still direct us to act on one, which is a reaffirmation, not a withdrawal.
+        withholding = bool(withdrawing) and not imperative and builder.complete()
         # Untethered neutral context cannot supply a date; named slots or their direct choice can.
         requesting = bool(
-            request_markers
-            or (dates and windows and _service_fragment(clause))
-            or _slot_dominant(clause, dates, windows)
-            or (
-                (dates or windows)
-                and (AVAILABLE_SELF_RE.search(clause.text) or ACCEPT_RE.search(clause.text))
+            not withholding
+            and (
+                request_markers
+                or (dates and windows and _service_fragment(clause))
+                or _slot_dominant(clause, dates, windows)
+                or (
+                    (dates or windows)
+                    and (AVAILABLE_SELF_RE.search(clause.text) or ACCEPT_RE.search(clause.text))
+                )
             )
         )
         if not requesting:
@@ -707,8 +967,29 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
         _clear_request(builder)
         builder.consent = ConsentState.CONFLICTED
         return
-    if builder.consent is ConsentState.CANCELLED:
+    if builder.consent in {ConsentState.CANCELLED, ConsentState.REJECTED}:
         return
+    # A withdrawal is read off the *final* operative instruction of the turn. "Rukiye sar, subah
+    # nahi. Kal shaam kar dijiye. Pakka kar dijiye." opens with a halt and ends by telling us to
+    # go ahead, so the halt is a correction marker, not a revocation. "Rukiye, abhi mat kijiye.
+    # Main kal batata hoon." ends with the customer holding the decision, so it is.
+    # A clause that itself supplied the request is not also a withdrawal of it.
+    supplying = {
+        source.clause for source in (builder.date_source, builder.window_source) if source is not None
+    }
+    if builder.consent_source is not None:
+        supplying.add(builder.consent_source)
+    confirmations = supplying.union(c for c in (accepted, reaffirmed) if c is not None)
+    deferrals.extend(
+        (withdrawal, subject)
+        for withdrawal, subject in revocations
+        if not any(
+            clause.message_id == withdrawal.message_id
+            and clause.index > withdrawal.index
+            and _instructs_us(clause)
+            for clause in confirmations
+        )
+    )
     if any(
         (
             builder.author_phone is not None
@@ -717,6 +998,11 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             or not builder.subject
             or subject & builder.subject
         )
+        # A request stated after the withdrawal in the same turn supersedes it, but only when the
+        # turn marks itself as a correction. Dropping that requirement was measured on the exposed
+        # 200 and produced an unauthorized reservation on a thread that reverts to an appointment
+        # it already holds, so the narrower reading is kept: within one dictated turn, "later"
+        # is not reliable enough on its own to re-grant authority.
         and not (
             builder.consent_source is not None
             and builder.consent_source.message_id == clause.message_id
@@ -724,6 +1010,7 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             and REPLACEMENT_RE.search(turn_text)
         )
         for clause, subject in deferrals
+        if clause not in supplying
     ):
         builder.consent = ConsentState.DEFERRED
     elif (
@@ -740,14 +1027,16 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             builder.author_phone = phone
             builder.consent = ConsentState.CUSTOMER_ACCEPTED
             _clear_proposal(builder)
-    elif (
-        accepted
-        and entry_consent is ConsentState.DEFERRED
-        and builder.complete()
-        and phone == builder.author_phone
-    ):
-        builder.consent_source = accepted
-        builder.consent = ConsentState.CUSTOMER_REQUESTED
+    elif entry_consent is ConsentState.DEFERRED and builder.complete() and phone == builder.author_phone:
+        source = reaffirmed
+        if accepted is not None and (
+            SCHEDULING_ACTION_RE.search(accepted.text)
+            or CONTINUE_DIRECTIVE_RE.fullmatch(accepted.text.strip())
+        ):
+            source = accepted
+        if source is not None:
+            builder.consent_source = source
+            builder.consent = ConsentState.CUSTOMER_REQUESTED
 
 
 SERVICE_FRAGMENT_RE = re.compile(r"\bservic\w*\b|सर्विस|\bappointment\b")
@@ -805,4 +1094,5 @@ def _freeze(builder: _Builder) -> SlotState:
         candidate_date=builder.date,
         reference_date=builder.today,
         required_registration=builder.required_registration,
+        temporal_named=builder.temporal_named,
     )

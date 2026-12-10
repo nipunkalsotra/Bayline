@@ -35,6 +35,7 @@ from agent.extraction.evidence import (
     Evidence,
     Polarity,
     Strength,
+    Temporal,
 )
 from agent.extraction.identity import vehicle_mentions
 
@@ -167,6 +168,11 @@ PICKUP_RE = re.compile(
     r"|उठवा\s?(?:लीजिए|दीजिए|दो)|\bhome pick\b|\bdrop (?:back|home|at home)\b|\bdeliver (?:home|back)\b"
     r"|\bgaadi bhej (?:do|dijiye|den)\b|\bdriver bhej\w*\b|\bdriver send\b|\bsend (?:a |your )?driver\b"
     r"|\bghar (?:pe|par) drop\b"
+    # Hinglish "ghar se le/utha" and Devanagari "घर से उठा" already read the source location as
+    # what makes a request a pickup. English only read the literal word "car", so the same
+    # request classified differently in English than in the other two scripts. Same concept.
+    r"|\b(?:collect|pick ?up|pick|fetch)\b[^.!?]{0,40}\bfrom (?:my |our |the |his |her )?"
+    r"(?:home|house|place|residence|address|flat|apartment|society|office)\b"
     r"|(?:गाडी|कार)\s+उठा\s*(?:लीजिए|लीजिये|दीजिए|दो)"
 )
 SELF_DROP_RE = re.compile(
@@ -407,7 +413,7 @@ SALES_NON_PURCHASE_RE = re.compile(
 )
 DIRECTIONAL_NEGATED_SAFETY_RE = re.compile(
     r"\bno brakes?\b|\b(?:not safe|doesn['’]?t feel safe|don['’]?t feel safe)\b"
-    r"|brake\w*\b.*(?:not work|nahi lag)|ब्रेक.*(?:नहीं लग|काम नहीं)|सुरक्षित नहीं"
+    r"|brake\w*\b.*(?:not work|nahi lag|kaam nahi+n? kar)|ब्रेक.*(?:नहीं लग|काम नहीं)|सुरक्षित नहीं"
 )
 DEMAND_RE = re.compile(
     r"\bchahiye\b|चाहिए|\bchaahiye\b|\bjaana hai\b|जाना है|\bbhejna hai\b|भेजना है|\bpakka\b|\bjaldi\b|जल्दी"
@@ -675,6 +681,10 @@ class IntentCandidate:
     intent: str
     clause: Clause
     strength: Strength
+    # Synthesised from the resolved slot rather than read off a clause that asks for something.
+    # A reservation is good evidence that a booking exists; it is not evidence about what the
+    # customer is asking for in their last message, which is what the schema defines intent as.
+    derived: bool = False
 
 
 def _intent_candidates(conversation: Conversation, slot: SlotState) -> list[IntentCandidate]:
@@ -726,10 +736,12 @@ def _intent_candidates(conversation: Conversation, slot: SlotState) -> list[Inte
             )
         )
         if names_service or reports_problem:
-            asks = live(REQUEST_MARKER_RE) or scheduling or live(SELF_DROP_RE)
-            if asks:
+            if live(REQUEST_MARKER_RE) or live(SELF_DROP_RE):
                 candidates.append(IntentCandidate("service_booking", clause, Strength.STRONG))
-            elif names_service and reports_problem:
+            elif scheduling or (names_service and reports_problem):
+                # A service word next to a day that some *other* clause put in play is weak:
+                # it corroborates a booking, but on its own it is why service_booking became a
+                # default attractor, absorbing complaints and information requests.
                 candidates.append(IntentCandidate("service_booking", clause, Strength.WEAK))
         elif live(SELF_DROP_RE) and (scheduling or on_topic(conversation)):
             candidates.append(IntentCandidate("service_booking", clause, Strength.STRONG))
@@ -749,13 +761,15 @@ def _intent_candidates(conversation: Conversation, slot: SlotState) -> list[Inte
     # The clause that supplied the requested slot is itself an ask to be seen, even when it
     # never says "service": "ikkees ko subah rakh do" is a booking request on its own.
     if slot.consent is ConsentState.CUSTOMER_ACCEPTED and slot.consent_source is not None:
-        candidates.append(IntentCandidate("service_booking", slot.consent_source, Strength.STRONG))
+        candidates.append(
+            IntentCandidate("service_booking", slot.consent_source, Strength.STRONG, derived=True)
+        )
     for source in (slot.date_source, slot.window_source):
         if source is None or source.clause is None:
             continue
         if any(c.clause is source.clause and c.intent != "service_booking" for c in candidates):
             continue
-        candidates.append(IntentCandidate("service_booking", source.clause, Strength.STRONG))
+        candidates.append(IntentCandidate("service_booking", source.clause, Strength.STRONG, derived=True))
     return candidates
 
 
@@ -781,25 +795,92 @@ def _is_explicit_request(conversation: Conversation, clause: Clause) -> bool:
     )
 
 
+def _at(candidate: IntentCandidate) -> tuple[int, int]:
+    return candidate.clause.position, candidate.clause.index
+
+
+# The two classes a thread falls into when nothing more specific is established: anything that
+# names service work with a day in play, and anything a distressed customer says. Measured on an
+# independent set they absorbed 36 and 6 wrong predictions respectively, which is what makes them
+# worth re-examining against a later, explicit request. The other seven classes are specific
+# enough that class precedence is the better judge, and recency between two questions about the
+# same subject says nothing useful.
+INTENT_ATTRACTORS = frozenset({"service_booking", "complaint"})
+
+
+# "Pehle charges bata dijiye" / "before that, tell me the cost" asks for something the customer
+# wants *first*, on the way to the request already made. It is a precondition, not a replacement.
+PRECONDITION_RE = re.compile(r"\bpehle\b|पहले|\bfirst\b|\bbefore (?:that|you|we)\b|\bitna bata\b")
+
+
+def _operative(
+    conversation: Conversation, candidates: list[IntentCandidate], chosen: IntentCandidate
+) -> IntentCandidate:
+    """The schema defines intent as what the customer wants *as of the last message*.
+
+    Class precedence answers which of two simultaneous asks outranks the other; it cannot answer
+    which of two asks came last. So where precedence has settled on one of the two default
+    classes, a strictly later clause that explicitly asks for something specific supersedes it.
+    Only a clause the customer actually phrased as a request can do that: slot-derived candidates
+    and passing mentions cannot, or a resolved reservation would outrank the question asked three
+    messages after it.
+    """
+    if chosen.intent not in INTENT_ATTRACTORS:
+        return chosen
+    requests = [
+        candidate
+        for candidate in candidates
+        if not candidate.derived
+        and candidate.intent != chosen.intent
+        and candidate.strength is Strength.STRONG
+        and not PRECONDITION_RE.search(candidate.clause.text)
+        and _is_explicit_request(conversation, candidate.clause)
+    ]
+    if not requests:
+        return chosen
+    latest = max(requests, key=_at)
+    # A later *message* is a later turn of the conversation. Clause order inside one dictated
+    # message is not reliable enough to carry the same weight: "overcharge hua hai, refund
+    # chahiye" states a grievance and the redress it wants in one breath, and reading the second
+    # half as superseding the first would lose the grievance.
+    if latest.clause.position <= chosen.clause.position:
+        return chosen
+    # A still-later clause of the chosen class means the customer came back to it.
+    if any(candidate.intent == chosen.intent and _at(candidate) >= _at(latest) for candidate in candidates):
+        return chosen
+    return latest
+
+
+# Escalation reasons in which the customer's grievance is itself the subject of the thread, as
+# opposed to a fault report. A customer blaming us and threatening a review is complaining; a
+# customer reporting failed brakes and asking us to collect the car is asking for a pickup, and
+# the escalation is ours to act on rather than the thing they want.
+GRIEVANCE_REASONS = frozenset({"angry", "legal_threat"})
+
+
+def _rank(candidate: IntentCandidate, *, grievance: bool) -> float:
+    """Class precedence, with one domain adjustment while the customer is aggrieved.
+
+    An aggrieved customer who also asks us to collect the car is demanding a remedy for the
+    grievance, not raising a separate transport request, so the grievance outranks the service
+    and pickup classes there. An explicit cancellation or move still outranks it, and a later
+    explicit request can still supersede it through _operative.
+    """
+    if grievance and candidate.intent == "complaint":
+        return INTENT_PRECEDENCE.index("pickup_drop") - 0.5
+    return INTENT_PRECEDENCE.index(candidate.intent)
+
+
 def resolve_intent(
-    conversation: Conversation, slot: SlotState, escalation: Escalation
+    conversation: Conversation,
+    slot: SlotState,
+    escalation: Escalation,
+    escalation_clause: Clause | None = None,
 ) -> tuple[str, Clause | None, frozenset[str]]:
     """The thread's active request, preferring an explicit action over a passing mention."""
-    if escalation.escalate:
-        # An escalation is itself dealership business, whatever else the thread mentions.
-        candidates = _intent_candidates(conversation, slot)
-        action = [
-            c for c in candidates if c.intent in ("cancel", "reschedule") and c.strength is Strength.STRONG
-        ]
-        if action:
-            return action[-1].intent, action[-1].clause, frozenset()
-        if slot.authorised:
-            pickup = [c for c in candidates if c.intent == "pickup_drop"]
-            if pickup:
-                return "pickup_drop", pickup[-1].clause, frozenset()
-        return "complaint", None, frozenset()
     if (
-        slot.consent is not ConsentState.CUSTOMER_ACCEPTED
+        not escalation.escalate
+        and slot.consent is not ConsentState.CUSTOMER_ACCEPTED
         and not on_topic(conversation)
         and not _any(conversation, SELF_DROP_RE)
     ):
@@ -807,6 +888,19 @@ def resolve_intent(
     candidates = _intent_candidates(conversation, slot)
     candidates = _drop_retracted_pickup(conversation, candidates)
     candidates = _drop_withdrawn_cancellation(conversation, candidates)
+    if escalation.escalate and not any(c.intent == "complaint" for c in candidates):
+        # An escalation is dealership business and must always be answerable as an intent, but it
+        # is a *candidate*, not the answer: escalation has its own field, and the schema asks here
+        # for the one thing the customer wants. Forcing complaint discarded the real request on
+        # the majority of escalated threads, and left no clause for the cockpit or the model.
+        # Anchored where the escalation actually is. Anchoring it on the last clause instead
+        # would make the grievance permanently the most recent thing in the thread, and so
+        # unsupersedable by the request the customer closes with.
+        anchor = escalation_clause or next(
+            (c for c in conversation.customer_clauses if c.temporal is Temporal.CURRENT), None
+        )
+        if anchor is not None:
+            candidates.append(IntentCandidate("complaint", anchor, Strength.STRONG))
     if not candidates:
         unhappy = _matching(conversation, FRUSTRATED_RE)
         if unhappy:
@@ -814,25 +908,28 @@ def resolve_intent(
         return "other", None, frozenset()
     if slot.authorised and slot.consent_source is not None:
         point = (slot.consent_source.position, slot.consent_source.index)
-        candidates = [
-            c for c in candidates if c.intent != "cancel" or (c.clause.position, c.clause.index) >= point
-        ]
+        candidates = [c for c in candidates if c.intent != "cancel" or _at(c) >= point]
     strong = [c for c in candidates if c.strength is Strength.STRONG] or candidates
-    ranked = sorted(strong, key=lambda c: INTENT_PRECEDENCE.index(c.intent))
-    chosen = ranked[0]
+    ranked = sorted(
+        strong,
+        key=lambda c: _rank(c, grievance=escalation.reason in GRIEVANCE_REASONS),
+    )
+    chosen = ranked[0] if slot.authorised else _operative(conversation, strong, ranked[0])
     if chosen.intent == "service_booking" and slot.existing_booking:
+        # Asking us to see the car on a different day, when a booking already exists, is a move
+        # of that booking however the clause is phrased. This reads the resolved slot, so it is
+        # applied after recency rather than before it.
         moved = [c for c in candidates if c.intent == "reschedule"]
         if moved:
             chosen = moved[-1]
     competing = {c.intent for c in strong if INTENT_PRECEDENCE.index(c.intent) <= 4}
     later_request = not slot.authorised and any(
-        candidate.intent in INFORMATION_INTENTS
-        and candidate.intent != chosen.intent
-        and candidate.clause.position > chosen.clause.position
+        candidate.intent != chosen.intent
+        and _at(candidate) > _at(chosen)
         and _is_explicit_request(conversation, candidate.clause)
         for candidate in strong
     )
-    uncertainty = frozenset({"CONFLICTING_INTENTS"}) if len(competing) > 2 or later_request else frozenset()
+    uncertainty = frozenset({"CONFLICTING_INTENTS"}) if len(competing) >= 2 or later_request else frozenset()
     return chosen.intent, chosen.clause, uncertainty
 
 
