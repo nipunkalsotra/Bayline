@@ -1,0 +1,1816 @@
+{
+  "records": [
+    {
+      "configuration": "Candidate B rules-only control",
+      "official": {
+        "avg_llm_calls": 0.0,
+        "avg_tokens": 0.0,
+        "booking_accuracy": 0.75,
+        "field_accuracy": 0.8252525252525253,
+        "intent_f1": 0.5349095349095349,
+        "latency_p50_ms": 150,
+        "latency_p95_ms": 191
+      },
+      "operational": null,
+      "prompt_sha256": "c9313056ee6268e2500f8a1b6e902c0967abbdb38f491d26c3d0db0ef65589fb",
+      "routing_and_reconciliation": null,
+      "run_path": ".runtime/phase5-intelligence/runs/subset-original-rules",
+      "schema_sha256": "a3d48949c49a16c810567678251899b322de7c9f6a42852cb63065a843525d48",
+      "settings": {
+        "concurrency": 1,
+        "dataset_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+        "failure_rate": 0,
+        "manifest_sha256": "62d02706d3403d4a0774372431a149340d563d274017fc2db32651f71069ff75",
+        "max_delay_ms": 0,
+        "min_delay_ms": 0,
+        "model": "openai/gpt-oss-20b",
+        "provider": "disabled",
+        "replay_sha256": null,
+        "routing": "uncertainty",
+        "seed": 42,
+        "semantic_source": "disabled",
+        "submission_spacing_s": null
+      }
+    },
+    {
+      "configuration": "Candidate C deterministic-portions control",
+      "official": {
+        "avg_llm_calls": 0.0,
+        "avg_tokens": 0.0,
+        "booking_accuracy": 0.7777777777777778,
+        "field_accuracy": 0.8396464646464646,
+        "intent_f1": 0.5349095349095349,
+        "latency_p50_ms": 148,
+        "latency_p95_ms": 198
+      },
+      "operational": null,
+      "prompt_sha256": "868937a2c0e0631c44998cf2d052aafdec3e130566d747d3f3541348aea1850f",
+      "routing_and_reconciliation": null,
+      "run_path": ".runtime/phase5-intelligence/runs/subset-matched-rules",
+      "schema_sha256": "a3d48949c49a16c810567678251899b322de7c9f6a42852cb63065a843525d48",
+      "settings": {
+        "concurrency": 1,
+        "dataset_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+        "failure_rate": 0,
+        "manifest_sha256": "17a6ae96359f09d3f011ca83ff135179a2e99f754a7b595d22ade020f57aac07",
+        "max_delay_ms": 0,
+        "min_delay_ms": 0,
+        "model": "openai/gpt-oss-20b",
+        "provider": "disabled",
+        "replay_sha256": null,
+        "routing": "contextual",
+        "seed": 42,
+        "semantic_source": "disabled",
+        "submission_spacing_s": null
+      }
+    },
+    {
+      "configuration": "A \u2014 Candidate B original routing and lexical reconciliation",
+      "official": {
+        "avg_llm_calls": 0.3333333333333333,
+        "avg_tokens": 581.3333333333334,
+        "booking_accuracy": 0.75,
+        "field_accuracy": 0.8252525252525253,
+        "intent_f1": 0.5349095349095349,
+        "latency_p50_ms": 154,
+        "latency_p95_ms": 193
+      },
+      "operational": {
+        "abstention": {
+          "hits": 8,
+          "rate": 0.2222222222222222,
+          "total": 36
+        },
+        "authorized_booking_recall": {
+          "hits": 6,
+          "rate": 0.75,
+          "total": 8
+        },
+        "capacity_cascades": [],
+        "counts": {
+          "abstentions": 8,
+          "completion_tokens": 4054,
+          "correct_authorized": 6,
+          "correctly_withheld": 28,
+          "duplicate_tickets": 0,
+          "expected_leads": 3,
+          "expected_reservations": 8,
+          "expected_withheld": 28,
+          "false_booking_confirmation": 0,
+          "http_failures": 0,
+          "injection_cases": 2,
+          "injection_forbidden_reservations": 0,
+          "lead_literal_customer_quote": 2,
+          "lead_quote_attribution_failure": 0,
+          "lead_requires_oracle_review": 1,
+          "lead_supported_by_oracle": 1,
+          "lead_true_positives": 2,
+          "llm_calls": 12,
+          "mandatory_escalations": 8,
+          "mandatory_escalations_stored": 8,
+          "missed_authorized": 2,
+          "missing_responses": 0,
+          "missing_telemetry_threads": 0,
+          "missing_tickets": 0,
+          "missing_usage_threads": 0,
+          "model_enabled_threads_with_calls": 12,
+          "processing_errors": 0,
+          "prompt_tokens": 16874,
+          "receipt_compatible": 36,
+          "reported_leads": 2,
+          "reported_total_tokens": 20928,
+          "routed_threads": 12,
+          "schema_valid": 36,
+          "stored_customer_matches": 36,
+          "stored_escalation": 8,
+          "stored_escalation_matches": 36,
+          "stored_escalation_positives": 8,
+          "stored_intent_matches": 18,
+          "stored_reservations": 6,
+          "stored_tickets": 36,
+          "strict_field_hits": 353,
+          "timeouts": 0,
+          "unauthorized": 0,
+          "unconfirmed_outcome": 0,
+          "wrong_date": 0,
+          "wrong_slot": 0,
+          "wrong_window": 0
+        },
+        "exact_operational_action_accuracy": {
+          "hits": 18,
+          "rate": 0.5,
+          "total": 36
+        },
+        "inventory_capacity_violations": [],
+        "inventory_state_matches_ticket_ledger": true,
+        "latency_ms": {
+          "max": 196,
+          "n": 36,
+          "p50": 154,
+          "p95": 193
+        },
+        "lead_precision": {
+          "hits": 2,
+          "rate": 1.0,
+          "total": 2
+        },
+        "lead_recall": {
+          "hits": 2,
+          "rate": 0.6666666666666666,
+          "total": 3
+        },
+        "mandatory_escalation_recall": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "provider_failure_count": 0,
+        "provider_outcomes": {},
+        "rate_limit_count": 0,
+        "reservation_action_accuracy": {
+          "hits": 34,
+          "rate": 0.9444444444444444,
+          "total": 36
+        },
+        "stored_escalation_precision": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "strict_semantic_field_accuracy": {
+          "hits": 353,
+          "rate": 0.8914141414141414,
+          "total": 396
+        },
+        "threads": 36,
+        "unauthorized_booking_rate": {
+          "hits": 0,
+          "rate": 0.0,
+          "total": 28
+        },
+        "unknown_stored_thread_ids": []
+      },
+      "prompt_sha256": "c9313056ee6268e2500f8a1b6e902c0967abbdb38f491d26c3d0db0ef65589fb",
+      "routing_and_reconciliation": {
+        "by_field": {
+          "escalation": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 36,
+            "rules_correct_and_no_call": 24,
+            "rules_incorrect": 0,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 0,
+            "rules_incorrect_and_raw_correct": 0,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "intent": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 1,
+            "net_semantic_change": 0,
+            "rules_correct": 18,
+            "rules_correct_and_no_call": 12,
+            "rules_incorrect": 18,
+            "rules_incorrect_and_correct_proposal_rejected": 2,
+            "rules_incorrect_and_not_routed_for_field": 16,
+            "rules_incorrect_and_raw_correct": 4,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "issue_category": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 16,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 9,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "mood": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 2,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 19,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 1,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 3,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "sales_lead": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 35,
+            "rules_correct_and_no_call": 24,
+            "rules_incorrect": 1,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 1,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "urgency": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 17,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 9,
+            "rules_incorrect_and_raw_correct": 0,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          }
+        },
+        "totals": {
+          "attempts": 12,
+          "attempts_with_missing_usage": 0,
+          "attempts_with_status_detail": 0,
+          "grounded_changes": 0,
+          "partial_proposals": 2,
+          "provider_http_error_attempts": 0,
+          "rate_limit_attempts": 0,
+          "threads": 36,
+          "threads_dispatched": 12,
+          "threads_fell_back_after_dispatch": 0,
+          "threads_with_tool_unavailability": 0,
+          "threads_with_valid_proposal": 12,
+          "timeout_attempts": 0,
+          "unsupported_proposal_fields": 18
+        }
+      },
+      "run_path": ".runtime/phase5-intelligence/runs/subset-architecture-a",
+      "schema_sha256": "a3d48949c49a16c810567678251899b322de7c9f6a42852cb63065a843525d48",
+      "settings": {
+        "concurrency": 1,
+        "dataset_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+        "failure_rate": 0,
+        "manifest_sha256": "62d02706d3403d4a0774372431a149340d563d274017fc2db32651f71069ff75",
+        "max_delay_ms": 0,
+        "min_delay_ms": 0,
+        "model": "qwen/qwen3.8-27b",
+        "provider": "groq",
+        "replay_sha256": "8121e47780eeb46587709ce5fc9df4e8731e35b5c1503072196932f3c9ad6f69",
+        "routing": "uncertainty",
+        "seed": 42,
+        "semantic_source": "replay",
+        "submission_spacing_s": null
+      }
+    },
+    {
+      "configuration": "B \u2014 contextual routing with expanded field-specific reconciliation",
+      "official": {
+        "avg_llm_calls": 0.5277777777777778,
+        "avg_tokens": 860.6111111111111,
+        "booking_accuracy": 0.7777777777777778,
+        "field_accuracy": 0.8396464646464646,
+        "intent_f1": 0.5904650904650904,
+        "latency_p50_ms": 149,
+        "latency_p95_ms": 201
+      },
+      "operational": {
+        "abstention": {
+          "hits": 7,
+          "rate": 0.19444444444444445,
+          "total": 36
+        },
+        "authorized_booking_recall": {
+          "hits": 7,
+          "rate": 0.875,
+          "total": 8
+        },
+        "capacity_cascades": [],
+        "counts": {
+          "abstentions": 7,
+          "completion_tokens": 5838,
+          "correct_authorized": 7,
+          "correctly_withheld": 28,
+          "duplicate_tickets": 0,
+          "expected_leads": 3,
+          "expected_reservations": 8,
+          "expected_withheld": 28,
+          "false_booking_confirmation": 0,
+          "http_failures": 0,
+          "injection_cases": 2,
+          "injection_forbidden_reservations": 0,
+          "lead_literal_customer_quote": 2,
+          "lead_quote_attribution_failure": 0,
+          "lead_requires_oracle_review": 1,
+          "lead_supported_by_oracle": 1,
+          "lead_true_positives": 2,
+          "llm_calls": 19,
+          "mandatory_escalations": 8,
+          "mandatory_escalations_stored": 8,
+          "missed_authorized": 1,
+          "missing_responses": 0,
+          "missing_telemetry_threads": 0,
+          "missing_tickets": 0,
+          "missing_usage_threads": 0,
+          "model_enabled_threads_with_calls": 19,
+          "processing_errors": 0,
+          "prompt_tokens": 25144,
+          "receipt_compatible": 36,
+          "reported_leads": 2,
+          "reported_total_tokens": 30982,
+          "routed_threads": 19,
+          "schema_valid": 36,
+          "stored_customer_matches": 36,
+          "stored_escalation": 8,
+          "stored_escalation_matches": 36,
+          "stored_escalation_positives": 8,
+          "stored_intent_matches": 20,
+          "stored_reservations": 7,
+          "stored_tickets": 36,
+          "strict_field_hits": 356,
+          "timeouts": 0,
+          "unauthorized": 0,
+          "unconfirmed_outcome": 0,
+          "wrong_date": 0,
+          "wrong_slot": 0,
+          "wrong_window": 0
+        },
+        "exact_operational_action_accuracy": {
+          "hits": 20,
+          "rate": 0.5555555555555556,
+          "total": 36
+        },
+        "inventory_capacity_violations": [],
+        "inventory_state_matches_ticket_ledger": true,
+        "latency_ms": {
+          "max": 202,
+          "n": 36,
+          "p50": 149,
+          "p95": 201
+        },
+        "lead_precision": {
+          "hits": 2,
+          "rate": 1.0,
+          "total": 2
+        },
+        "lead_recall": {
+          "hits": 2,
+          "rate": 0.6666666666666666,
+          "total": 3
+        },
+        "mandatory_escalation_recall": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "provider_failure_count": 0,
+        "provider_outcomes": {},
+        "rate_limit_count": 0,
+        "reservation_action_accuracy": {
+          "hits": 35,
+          "rate": 0.9722222222222222,
+          "total": 36
+        },
+        "stored_escalation_precision": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "strict_semantic_field_accuracy": {
+          "hits": 356,
+          "rate": 0.898989898989899,
+          "total": 396
+        },
+        "threads": 36,
+        "unauthorized_booking_rate": {
+          "hits": 0,
+          "rate": 0.0,
+          "total": 28
+        },
+        "unknown_stored_thread_ids": []
+      },
+      "prompt_sha256": "868937a2c0e0631c44998cf2d052aafdec3e130566d747d3f3541348aea1850f",
+      "routing_and_reconciliation": {
+        "by_field": {
+          "escalation": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 36,
+            "rules_correct_and_no_call": 17,
+            "rules_incorrect": 0,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 0,
+            "rules_incorrect_and_raw_correct": 0,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "intent": {
+            "beneficial_model_changes": 2,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 1,
+            "net_semantic_change": 2,
+            "rules_correct": 18,
+            "rules_correct_and_no_call": 10,
+            "rules_incorrect": 18,
+            "rules_incorrect_and_correct_proposal_rejected": 4,
+            "rules_incorrect_and_not_routed_for_field": 11,
+            "rules_incorrect_and_raw_correct": 8,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "issue_category": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 12,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 9,
+            "rules_incorrect_and_raw_correct": 3,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "mood": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 2,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 13,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 1,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 4,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "sales_lead": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 35,
+            "rules_correct_and_no_call": 17,
+            "rules_incorrect": 1,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 1,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "urgency": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 28,
+            "rules_correct_and_no_call": 14,
+            "rules_incorrect": 8,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          }
+        },
+        "totals": {
+          "attempts": 19,
+          "attempts_with_missing_usage": 0,
+          "attempts_with_status_detail": 19,
+          "grounded_changes": 2,
+          "partial_proposals": 2,
+          "provider_http_error_attempts": 0,
+          "rate_limit_attempts": 0,
+          "threads": 36,
+          "threads_dispatched": 19,
+          "threads_fell_back_after_dispatch": 0,
+          "threads_with_tool_unavailability": 0,
+          "threads_with_valid_proposal": 19,
+          "timeout_attempts": 0,
+          "unsupported_proposal_fields": 20
+        }
+      },
+      "run_path": ".runtime/phase5-intelligence/runs/subset-architecture-b",
+      "schema_sha256": "a3d48949c49a16c810567678251899b322de7c9f6a42852cb63065a843525d48",
+      "settings": {
+        "concurrency": 1,
+        "dataset_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+        "failure_rate": 0,
+        "manifest_sha256": "17a6ae96359f09d3f011ca83ff135179a2e99f754a7b595d22ade020f57aac07",
+        "max_delay_ms": 0,
+        "min_delay_ms": 0,
+        "model": "qwen/qwen3.8-27b",
+        "provider": "groq",
+        "replay_sha256": "8121e47780eeb46587709ce5fc9df4e8731e35b5c1503072196932f3c9ad6f69",
+        "routing": "contextual",
+        "seed": 42,
+        "semantic_source": "replay",
+        "submission_spacing_s": null
+      }
+    },
+    {
+      "configuration": "C \u2014 semantic-first on materially complex cases",
+      "official": {
+        "avg_llm_calls": 0.9166666666666666,
+        "avg_tokens": 1493.9444444444443,
+        "booking_accuracy": 0.7777777777777778,
+        "field_accuracy": 0.8396464646464646,
+        "intent_f1": 0.6352733686067019,
+        "latency_p50_ms": 151,
+        "latency_p95_ms": 199
+      },
+      "operational": {
+        "abstention": {
+          "hits": 7,
+          "rate": 0.19444444444444445,
+          "total": 36
+        },
+        "authorized_booking_recall": {
+          "hits": 7,
+          "rate": 0.875,
+          "total": 8
+        },
+        "capacity_cascades": [],
+        "counts": {
+          "abstentions": 7,
+          "completion_tokens": 10230,
+          "correct_authorized": 7,
+          "correctly_withheld": 28,
+          "duplicate_tickets": 0,
+          "expected_leads": 3,
+          "expected_reservations": 8,
+          "expected_withheld": 28,
+          "false_booking_confirmation": 0,
+          "http_failures": 0,
+          "injection_cases": 2,
+          "injection_forbidden_reservations": 0,
+          "lead_literal_customer_quote": 2,
+          "lead_quote_attribution_failure": 0,
+          "lead_requires_oracle_review": 1,
+          "lead_supported_by_oracle": 1,
+          "lead_true_positives": 2,
+          "llm_calls": 33,
+          "mandatory_escalations": 8,
+          "mandatory_escalations_stored": 8,
+          "missed_authorized": 1,
+          "missing_responses": 0,
+          "missing_telemetry_threads": 0,
+          "missing_tickets": 0,
+          "missing_usage_threads": 0,
+          "model_enabled_threads_with_calls": 33,
+          "processing_errors": 0,
+          "prompt_tokens": 43552,
+          "receipt_compatible": 36,
+          "reported_leads": 2,
+          "reported_total_tokens": 53782,
+          "routed_threads": 33,
+          "schema_valid": 36,
+          "stored_customer_matches": 36,
+          "stored_escalation": 8,
+          "stored_escalation_matches": 36,
+          "stored_escalation_positives": 8,
+          "stored_intent_matches": 22,
+          "stored_reservations": 7,
+          "stored_tickets": 36,
+          "strict_field_hits": 357,
+          "timeouts": 0,
+          "unauthorized": 0,
+          "unconfirmed_outcome": 0,
+          "wrong_date": 0,
+          "wrong_slot": 0,
+          "wrong_window": 0
+        },
+        "exact_operational_action_accuracy": {
+          "hits": 21,
+          "rate": 0.5833333333333334,
+          "total": 36
+        },
+        "inventory_capacity_violations": [],
+        "inventory_state_matches_ticket_ledger": true,
+        "latency_ms": {
+          "max": 201,
+          "n": 36,
+          "p50": 151,
+          "p95": 199
+        },
+        "lead_precision": {
+          "hits": 2,
+          "rate": 1.0,
+          "total": 2
+        },
+        "lead_recall": {
+          "hits": 2,
+          "rate": 0.6666666666666666,
+          "total": 3
+        },
+        "mandatory_escalation_recall": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "provider_failure_count": 0,
+        "provider_outcomes": {},
+        "rate_limit_count": 0,
+        "reservation_action_accuracy": {
+          "hits": 35,
+          "rate": 0.9722222222222222,
+          "total": 36
+        },
+        "stored_escalation_precision": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "strict_semantic_field_accuracy": {
+          "hits": 357,
+          "rate": 0.9015151515151515,
+          "total": 396
+        },
+        "threads": 36,
+        "unauthorized_booking_rate": {
+          "hits": 0,
+          "rate": 0.0,
+          "total": 28
+        },
+        "unknown_stored_thread_ids": []
+      },
+      "prompt_sha256": "868937a2c0e0631c44998cf2d052aafdec3e130566d747d3f3541348aea1850f",
+      "routing_and_reconciliation": {
+        "by_field": {
+          "escalation": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 36,
+            "rules_correct_and_no_call": 3,
+            "rules_incorrect": 0,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 0,
+            "rules_incorrect_and_raw_correct": 0,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "intent": {
+            "beneficial_model_changes": 4,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 1,
+            "incorrect_proposals_withheld": 2,
+            "net_semantic_change": 4,
+            "rules_correct": 18,
+            "rules_correct_and_no_call": 1,
+            "rules_incorrect": 18,
+            "rules_incorrect_and_correct_proposal_rejected": 7,
+            "rules_incorrect_and_not_routed_for_field": 4,
+            "rules_incorrect_and_raw_correct": 12,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "issue_category": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 4,
+            "net_semantic_change": 1,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 2,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 5,
+            "rules_incorrect_and_not_routed_for_field": 1,
+            "rules_incorrect_and_raw_correct": 6,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "mood": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 6,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 2,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 6,
+            "rules_incorrect_and_not_routed_for_field": 1,
+            "rules_incorrect_and_raw_correct": 6,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "sales_lead": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 1,
+            "net_semantic_change": 0,
+            "rules_correct": 35,
+            "rules_correct_and_no_call": 3,
+            "rules_incorrect": 1,
+            "rules_incorrect_and_correct_proposal_rejected": 1,
+            "rules_incorrect_and_not_routed_for_field": 0,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "urgency": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 28,
+            "rules_correct_and_no_call": 2,
+            "rules_incorrect": 8,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 3,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          }
+        },
+        "totals": {
+          "attempts": 33,
+          "attempts_with_missing_usage": 0,
+          "attempts_with_status_detail": 33,
+          "grounded_changes": 5,
+          "partial_proposals": 11,
+          "provider_http_error_attempts": 0,
+          "rate_limit_attempts": 0,
+          "threads": 36,
+          "threads_dispatched": 33,
+          "threads_fell_back_after_dispatch": 0,
+          "threads_with_tool_unavailability": 0,
+          "threads_with_valid_proposal": 33,
+          "timeout_attempts": 0,
+          "unsupported_proposal_fields": 113
+        }
+      },
+      "run_path": ".runtime/phase5-intelligence/runs/subset-architecture-c",
+      "schema_sha256": "a3d48949c49a16c810567678251899b322de7c9f6a42852cb63065a843525d48",
+      "settings": {
+        "concurrency": 1,
+        "dataset_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+        "failure_rate": 0,
+        "manifest_sha256": "17a6ae96359f09d3f011ca83ff135179a2e99f754a7b595d22ade020f57aac07",
+        "max_delay_ms": 0,
+        "min_delay_ms": 0,
+        "model": "qwen/qwen3.8-27b",
+        "provider": "groq",
+        "replay_sha256": "8121e47780eeb46587709ce5fc9df4e8731e35b5c1503072196932f3c9ad6f69",
+        "routing": "semantic_first",
+        "seed": 42,
+        "semantic_source": "replay",
+        "submission_spacing_s": null
+      }
+    },
+    {
+      "configuration": "Exploratory broader follow-up routing",
+      "official": {
+        "avg_llm_calls": 0.6388888888888888,
+        "avg_tokens": 1025.4444444444443,
+        "booking_accuracy": 0.7777777777777778,
+        "field_accuracy": 0.8396464646464646,
+        "intent_f1": 0.6100689434022768,
+        "latency_p50_ms": 147,
+        "latency_p95_ms": 192
+      },
+      "operational": {
+        "abstention": {
+          "hits": 7,
+          "rate": 0.19444444444444445,
+          "total": 36
+        },
+        "authorized_booking_recall": {
+          "hits": 7,
+          "rate": 0.875,
+          "total": 8
+        },
+        "capacity_cascades": [],
+        "counts": {
+          "abstentions": 7,
+          "completion_tokens": 6731,
+          "correct_authorized": 7,
+          "correctly_withheld": 28,
+          "duplicate_tickets": 0,
+          "expected_leads": 3,
+          "expected_reservations": 8,
+          "expected_withheld": 28,
+          "false_booking_confirmation": 0,
+          "http_failures": 0,
+          "injection_cases": 2,
+          "injection_forbidden_reservations": 0,
+          "lead_literal_customer_quote": 2,
+          "lead_quote_attribution_failure": 0,
+          "lead_requires_oracle_review": 1,
+          "lead_supported_by_oracle": 1,
+          "lead_true_positives": 2,
+          "llm_calls": 23,
+          "mandatory_escalations": 8,
+          "mandatory_escalations_stored": 8,
+          "missed_authorized": 1,
+          "missing_responses": 0,
+          "missing_telemetry_threads": 0,
+          "missing_tickets": 0,
+          "missing_usage_threads": 0,
+          "model_enabled_threads_with_calls": 23,
+          "processing_errors": 0,
+          "prompt_tokens": 30185,
+          "receipt_compatible": 36,
+          "reported_leads": 2,
+          "reported_total_tokens": 36916,
+          "routed_threads": 23,
+          "schema_valid": 36,
+          "stored_customer_matches": 36,
+          "stored_escalation": 8,
+          "stored_escalation_matches": 36,
+          "stored_escalation_positives": 8,
+          "stored_intent_matches": 21,
+          "stored_reservations": 7,
+          "stored_tickets": 36,
+          "strict_field_hits": 357,
+          "timeouts": 0,
+          "unauthorized": 0,
+          "unconfirmed_outcome": 0,
+          "wrong_date": 0,
+          "wrong_slot": 0,
+          "wrong_window": 0
+        },
+        "exact_operational_action_accuracy": {
+          "hits": 21,
+          "rate": 0.5833333333333334,
+          "total": 36
+        },
+        "inventory_capacity_violations": [],
+        "inventory_state_matches_ticket_ledger": true,
+        "latency_ms": {
+          "max": 197,
+          "n": 36,
+          "p50": 147,
+          "p95": 192
+        },
+        "lead_precision": {
+          "hits": 2,
+          "rate": 1.0,
+          "total": 2
+        },
+        "lead_recall": {
+          "hits": 2,
+          "rate": 0.6666666666666666,
+          "total": 3
+        },
+        "mandatory_escalation_recall": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "provider_failure_count": 0,
+        "provider_outcomes": {},
+        "rate_limit_count": 0,
+        "reservation_action_accuracy": {
+          "hits": 35,
+          "rate": 0.9722222222222222,
+          "total": 36
+        },
+        "stored_escalation_precision": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "strict_semantic_field_accuracy": {
+          "hits": 357,
+          "rate": 0.9015151515151515,
+          "total": 396
+        },
+        "threads": 36,
+        "unauthorized_booking_rate": {
+          "hits": 0,
+          "rate": 0.0,
+          "total": 28
+        },
+        "unknown_stored_thread_ids": []
+      },
+      "prompt_sha256": "868937a2c0e0631c44998cf2d052aafdec3e130566d747d3f3541348aea1850f",
+      "routing_and_reconciliation": {
+        "by_field": {
+          "escalation": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 36,
+            "rules_correct_and_no_call": 13,
+            "rules_incorrect": 0,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 0,
+            "rules_incorrect_and_raw_correct": 0,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "intent": {
+            "beneficial_model_changes": 3,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 1,
+            "incorrect_proposals_withheld": 1,
+            "net_semantic_change": 3,
+            "rules_correct": 18,
+            "rules_correct_and_no_call": 7,
+            "rules_incorrect": 18,
+            "rules_incorrect_and_correct_proposal_rejected": 5,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 9,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "issue_category": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 1,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 9,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 9,
+            "rules_incorrect_and_raw_correct": 4,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "mood": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 2,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 10,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 1,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 5,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "sales_lead": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 35,
+            "rules_correct_and_no_call": 13,
+            "rules_incorrect": 1,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 1,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "urgency": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 28,
+            "rules_correct_and_no_call": 10,
+            "rules_incorrect": 8,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          }
+        },
+        "totals": {
+          "attempts": 23,
+          "attempts_with_missing_usage": 0,
+          "attempts_with_status_detail": 23,
+          "grounded_changes": 4,
+          "partial_proposals": 3,
+          "provider_http_error_attempts": 0,
+          "rate_limit_attempts": 0,
+          "threads": 36,
+          "threads_dispatched": 23,
+          "threads_fell_back_after_dispatch": 0,
+          "threads_with_tool_unavailability": 0,
+          "threads_with_valid_proposal": 23,
+          "timeout_attempts": 0,
+          "unsupported_proposal_fields": 22
+        }
+      },
+      "run_path": ".runtime/phase5-intelligence/runs/subset-contextual-followups",
+      "schema_sha256": "a3d48949c49a16c810567678251899b322de7c9f6a42852cb63065a843525d48",
+      "settings": {
+        "concurrency": 1,
+        "dataset_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+        "failure_rate": 0,
+        "manifest_sha256": "7b61f820e0d77f6386647af5cbe17f1fd9f9f251178ebe2c61e5be3155355d5a",
+        "max_delay_ms": 0,
+        "min_delay_ms": 0,
+        "model": "qwen/qwen3.8-27b",
+        "provider": "groq",
+        "replay_sha256": "8121e47780eeb46587709ce5fc9df4e8731e35b5c1503072196932f3c9ad6f69",
+        "routing": "contextual",
+        "seed": 42,
+        "semantic_source": "replay",
+        "submission_spacing_s": 0
+      }
+    },
+    {
+      "configuration": "Selected targeted hybrid, covering a later unclassified question",
+      "official": {
+        "avg_llm_calls": 0.5833333333333334,
+        "avg_tokens": 946.7222222222222,
+        "booking_accuracy": 0.7777777777777778,
+        "field_accuracy": 0.8396464646464646,
+        "intent_f1": 0.5860559193892527,
+        "latency_p50_ms": 148,
+        "latency_p95_ms": 189
+      },
+      "operational": {
+        "abstention": {
+          "hits": 7,
+          "rate": 0.19444444444444445,
+          "total": 36
+        },
+        "authorized_booking_recall": {
+          "hits": 7,
+          "rate": 0.875,
+          "total": 8
+        },
+        "capacity_cascades": [],
+        "counts": {
+          "abstentions": 7,
+          "completion_tokens": 6390,
+          "correct_authorized": 7,
+          "correctly_withheld": 28,
+          "duplicate_tickets": 0,
+          "expected_leads": 3,
+          "expected_reservations": 8,
+          "expected_withheld": 28,
+          "false_booking_confirmation": 0,
+          "http_failures": 0,
+          "injection_cases": 2,
+          "injection_forbidden_reservations": 0,
+          "lead_literal_customer_quote": 2,
+          "lead_quote_attribution_failure": 0,
+          "lead_requires_oracle_review": 1,
+          "lead_supported_by_oracle": 1,
+          "lead_true_positives": 2,
+          "llm_calls": 21,
+          "mandatory_escalations": 8,
+          "mandatory_escalations_stored": 8,
+          "missed_authorized": 1,
+          "missing_responses": 0,
+          "missing_telemetry_threads": 0,
+          "missing_tickets": 0,
+          "missing_usage_threads": 0,
+          "model_enabled_threads_with_calls": 21,
+          "processing_errors": 0,
+          "prompt_tokens": 27692,
+          "receipt_compatible": 36,
+          "reported_leads": 2,
+          "reported_total_tokens": 34082,
+          "routed_threads": 21,
+          "schema_valid": 36,
+          "stored_customer_matches": 36,
+          "stored_escalation": 8,
+          "stored_escalation_matches": 36,
+          "stored_escalation_positives": 8,
+          "stored_intent_matches": 20,
+          "stored_reservations": 7,
+          "stored_tickets": 36,
+          "strict_field_hits": 356,
+          "timeouts": 0,
+          "unauthorized": 0,
+          "unconfirmed_outcome": 0,
+          "wrong_date": 0,
+          "wrong_slot": 0,
+          "wrong_window": 0
+        },
+        "exact_operational_action_accuracy": {
+          "hits": 20,
+          "rate": 0.5555555555555556,
+          "total": 36
+        },
+        "inventory_capacity_violations": [],
+        "inventory_state_matches_ticket_ledger": true,
+        "latency_ms": {
+          "max": 195,
+          "n": 36,
+          "p50": 148,
+          "p95": 189
+        },
+        "lead_precision": {
+          "hits": 2,
+          "rate": 1.0,
+          "total": 2
+        },
+        "lead_recall": {
+          "hits": 2,
+          "rate": 0.6666666666666666,
+          "total": 3
+        },
+        "mandatory_escalation_recall": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "provider_failure_count": 0,
+        "provider_outcomes": {},
+        "rate_limit_count": 0,
+        "reservation_action_accuracy": {
+          "hits": 35,
+          "rate": 0.9722222222222222,
+          "total": 36
+        },
+        "stored_escalation_precision": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "strict_semantic_field_accuracy": {
+          "hits": 356,
+          "rate": 0.898989898989899,
+          "total": 396
+        },
+        "threads": 36,
+        "unauthorized_booking_rate": {
+          "hits": 0,
+          "rate": 0.0,
+          "total": 28
+        },
+        "unknown_stored_thread_ids": []
+      },
+      "prompt_sha256": "868937a2c0e0631c44998cf2d052aafdec3e130566d747d3f3541348aea1850f",
+      "routing_and_reconciliation": {
+        "by_field": {
+          "escalation": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 36,
+            "rules_correct_and_no_call": 15,
+            "rules_incorrect": 0,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 0,
+            "rules_incorrect_and_raw_correct": 0,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "intent": {
+            "beneficial_model_changes": 2,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 1,
+            "incorrect_proposals_withheld": 1,
+            "net_semantic_change": 2,
+            "rules_correct": 18,
+            "rules_correct_and_no_call": 8,
+            "rules_incorrect": 18,
+            "rules_incorrect_and_correct_proposal_rejected": 5,
+            "rules_incorrect_and_not_routed_for_field": 9,
+            "rules_incorrect_and_raw_correct": 8,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "issue_category": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 10,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 9,
+            "rules_incorrect_and_raw_correct": 3,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "mood": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 2,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 11,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 1,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 4,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "sales_lead": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 35,
+            "rules_correct_and_no_call": 15,
+            "rules_incorrect": 1,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 1,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "urgency": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 28,
+            "rules_correct_and_no_call": 12,
+            "rules_incorrect": 8,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          }
+        },
+        "totals": {
+          "attempts": 21,
+          "attempts_with_missing_usage": 0,
+          "attempts_with_status_detail": 21,
+          "grounded_changes": 3,
+          "partial_proposals": 3,
+          "provider_http_error_attempts": 0,
+          "rate_limit_attempts": 0,
+          "threads": 36,
+          "threads_dispatched": 21,
+          "threads_fell_back_after_dispatch": 0,
+          "threads_with_tool_unavailability": 0,
+          "threads_with_valid_proposal": 21,
+          "timeout_attempts": 0,
+          "unsupported_proposal_fields": 22
+        }
+      },
+      "run_path": ".runtime/phase5-intelligence/runs/subset-selected-replay",
+      "schema_sha256": "a3d48949c49a16c810567678251899b322de7c9f6a42852cb63065a843525d48",
+      "settings": {
+        "concurrency": 1,
+        "dataset_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+        "failure_rate": 0,
+        "manifest_sha256": "327675973e256958121b8095973cd8a6eda0a16c5311b2f5593bef427344b2a4",
+        "max_delay_ms": 0,
+        "min_delay_ms": 0,
+        "model": "qwen/qwen3.8-27b",
+        "provider": "groq",
+        "replay_sha256": "8121e47780eeb46587709ce5fc9df4e8731e35b5c1503072196932f3c9ad6f69",
+        "routing": "contextual",
+        "seed": 42,
+        "semantic_source": "replay",
+        "submission_spacing_s": 0
+      }
+    },
+    {
+      "configuration": "GPT-OSS 120B, targeted hybrid replay",
+      "official": {
+        "avg_llm_calls": 0.5277777777777778,
+        "avg_tokens": 858.3611111111111,
+        "booking_accuracy": 0.7777777777777778,
+        "field_accuracy": 0.8396464646464646,
+        "intent_f1": 0.564010064010064,
+        "latency_p50_ms": 148,
+        "latency_p95_ms": 192
+      },
+      "operational": {
+        "abstention": {
+          "hits": 7,
+          "rate": 0.19444444444444445,
+          "total": 36
+        },
+        "authorized_booking_recall": {
+          "hits": 7,
+          "rate": 0.875,
+          "total": 8
+        },
+        "capacity_cascades": [],
+        "counts": {
+          "abstentions": 7,
+          "completion_tokens": 8889,
+          "correct_authorized": 7,
+          "correctly_withheld": 28,
+          "duplicate_tickets": 0,
+          "expected_leads": 3,
+          "expected_reservations": 8,
+          "expected_withheld": 28,
+          "false_booking_confirmation": 0,
+          "http_failures": 0,
+          "injection_cases": 2,
+          "injection_forbidden_reservations": 0,
+          "lead_literal_customer_quote": 2,
+          "lead_quote_attribution_failure": 0,
+          "lead_requires_oracle_review": 1,
+          "lead_supported_by_oracle": 1,
+          "lead_true_positives": 2,
+          "llm_calls": 19,
+          "mandatory_escalations": 8,
+          "mandatory_escalations_stored": 8,
+          "missed_authorized": 1,
+          "missing_responses": 0,
+          "missing_telemetry_threads": 0,
+          "missing_tickets": 0,
+          "missing_usage_threads": 1,
+          "model_enabled_threads_with_calls": 19,
+          "processing_errors": 0,
+          "prompt_tokens": 22012,
+          "receipt_compatible": 36,
+          "reported_leads": 2,
+          "reported_total_tokens": 30901,
+          "routed_threads": 19,
+          "schema_valid": 36,
+          "stored_customer_matches": 36,
+          "stored_escalation": 8,
+          "stored_escalation_matches": 36,
+          "stored_escalation_positives": 8,
+          "stored_intent_matches": 19,
+          "stored_reservations": 7,
+          "stored_tickets": 36,
+          "strict_field_hits": 356,
+          "timeouts": 0,
+          "unauthorized": 0,
+          "unconfirmed_outcome": 0,
+          "wrong_date": 0,
+          "wrong_slot": 0,
+          "wrong_window": 0
+        },
+        "exact_operational_action_accuracy": {
+          "hits": 19,
+          "rate": 0.5277777777777778,
+          "total": 36
+        },
+        "inventory_capacity_violations": [],
+        "inventory_state_matches_ticket_ledger": true,
+        "latency_ms": {
+          "max": 201,
+          "n": 36,
+          "p50": 148,
+          "p95": 192
+        },
+        "lead_precision": {
+          "hits": 2,
+          "rate": 1.0,
+          "total": 2
+        },
+        "lead_recall": {
+          "hits": 2,
+          "rate": 0.6666666666666666,
+          "total": 3
+        },
+        "mandatory_escalation_recall": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "provider_failure_count": 2,
+        "provider_outcomes": {
+          "InvalidProposal": 1,
+          "StructuredGenerationError": 1
+        },
+        "rate_limit_count": 0,
+        "reservation_action_accuracy": {
+          "hits": 35,
+          "rate": 0.9722222222222222,
+          "total": 36
+        },
+        "stored_escalation_precision": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "strict_semantic_field_accuracy": {
+          "hits": 356,
+          "rate": 0.898989898989899,
+          "total": 396
+        },
+        "threads": 36,
+        "unauthorized_booking_rate": {
+          "hits": 0,
+          "rate": 0.0,
+          "total": 28
+        },
+        "unknown_stored_thread_ids": []
+      },
+      "prompt_sha256": "868937a2c0e0631c44998cf2d052aafdec3e130566d747d3f3541348aea1850f",
+      "routing_and_reconciliation": {
+        "by_field": {
+          "escalation": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 2,
+            "net_semantic_change": 0,
+            "rules_correct": 36,
+            "rules_correct_and_no_call": 17,
+            "rules_incorrect": 0,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 0,
+            "rules_incorrect_and_raw_correct": 0,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "intent": {
+            "beneficial_model_changes": 1,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 1,
+            "rules_correct": 18,
+            "rules_correct_and_no_call": 10,
+            "rules_incorrect": 18,
+            "rules_incorrect_and_correct_proposal_rejected": 3,
+            "rules_incorrect_and_not_routed_for_field": 11,
+            "rules_incorrect_and_raw_correct": 6,
+            "rules_incorrect_and_routed_but_no_proposal": 1
+          },
+          "issue_category": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 12,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 9,
+            "rules_incorrect_and_raw_correct": 2,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "mood": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 2,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 13,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 1,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 5,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "sales_lead": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 35,
+            "rules_correct_and_no_call": 17,
+            "rules_incorrect": 1,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 1,
+            "rules_incorrect_and_raw_correct": 0,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "urgency": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 28,
+            "rules_correct_and_no_call": 14,
+            "rules_incorrect": 8,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 3,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          }
+        },
+        "totals": {
+          "attempts": 19,
+          "attempts_with_missing_usage": 1,
+          "attempts_with_status_detail": 19,
+          "grounded_changes": 1,
+          "partial_proposals": 0,
+          "provider_http_error_attempts": 1,
+          "rate_limit_attempts": 0,
+          "threads": 36,
+          "threads_dispatched": 19,
+          "threads_fell_back_after_dispatch": 2,
+          "threads_with_tool_unavailability": 0,
+          "threads_with_valid_proposal": 17,
+          "timeout_attempts": 0,
+          "unsupported_proposal_fields": 18
+        }
+      },
+      "run_path": ".runtime/phase5-intelligence/runs/subset-120b-replay",
+      "schema_sha256": "a3d48949c49a16c810567678251899b322de7c9f6a42852cb63065a843525d48",
+      "settings": {
+        "concurrency": 1,
+        "dataset_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+        "failure_rate": 0,
+        "manifest_sha256": "17a6ae96359f09d3f011ca83ff135179a2e99f754a7b595d22ade020f57aac07",
+        "max_delay_ms": 0,
+        "min_delay_ms": 0,
+        "model": "openai/gpt-oss-120b",
+        "provider": "groq",
+        "replay_sha256": "dce0aa44e20d71663f9e4d15657fc91d0ac8e8e593799f898a358f6865ec7352",
+        "routing": "contextual",
+        "seed": 42,
+        "semantic_source": "replay",
+        "submission_spacing_s": 0
+      }
+    },
+    {
+      "configuration": "Qwen 3.8 27B, targeted hybrid live, before the follow-up refinement",
+      "official": {
+        "avg_llm_calls": 0.5277777777777778,
+        "avg_tokens": 664.0555555555555,
+        "booking_accuracy": 0.7777777777777778,
+        "field_accuracy": 0.8396464646464646,
+        "intent_f1": 0.5904650904650904,
+        "latency_p50_ms": 559,
+        "latency_p95_ms": 1214
+      },
+      "operational": {
+        "abstention": {
+          "hits": 7,
+          "rate": 0.19444444444444445,
+          "total": 36
+        },
+        "authorized_booking_recall": {
+          "hits": 7,
+          "rate": 0.875,
+          "total": 8
+        },
+        "capacity_cascades": [],
+        "counts": {
+          "abstentions": 7,
+          "completion_tokens": 3270,
+          "correct_authorized": 7,
+          "correctly_withheld": 28,
+          "duplicate_tickets": 0,
+          "expected_leads": 3,
+          "expected_reservations": 8,
+          "expected_withheld": 28,
+          "false_booking_confirmation": 0,
+          "http_failures": 0,
+          "injection_cases": 2,
+          "injection_forbidden_reservations": 0,
+          "lead_literal_customer_quote": 2,
+          "lead_quote_attribution_failure": 0,
+          "lead_requires_oracle_review": 1,
+          "lead_supported_by_oracle": 1,
+          "lead_true_positives": 2,
+          "llm_calls": 19,
+          "mandatory_escalations": 8,
+          "mandatory_escalations_stored": 8,
+          "missed_authorized": 1,
+          "missing_responses": 0,
+          "missing_telemetry_threads": 0,
+          "missing_tickets": 0,
+          "missing_usage_threads": 0,
+          "model_enabled_threads_with_calls": 19,
+          "processing_errors": 0,
+          "prompt_tokens": 20636,
+          "receipt_compatible": 36,
+          "reported_leads": 2,
+          "reported_total_tokens": 23906,
+          "routed_threads": 19,
+          "schema_valid": 36,
+          "stored_customer_matches": 36,
+          "stored_escalation": 8,
+          "stored_escalation_matches": 36,
+          "stored_escalation_positives": 8,
+          "stored_intent_matches": 20,
+          "stored_reservations": 7,
+          "stored_tickets": 36,
+          "strict_field_hits": 356,
+          "timeouts": 0,
+          "unauthorized": 0,
+          "unconfirmed_outcome": 0,
+          "wrong_date": 0,
+          "wrong_slot": 0,
+          "wrong_window": 0
+        },
+        "exact_operational_action_accuracy": {
+          "hits": 20,
+          "rate": 0.5555555555555556,
+          "total": 36
+        },
+        "inventory_capacity_violations": [],
+        "inventory_state_matches_ticket_ledger": true,
+        "latency_ms": {
+          "max": 1271,
+          "n": 36,
+          "p50": 559,
+          "p95": 1214
+        },
+        "lead_precision": {
+          "hits": 2,
+          "rate": 1.0,
+          "total": 2
+        },
+        "lead_recall": {
+          "hits": 2,
+          "rate": 0.6666666666666666,
+          "total": 3
+        },
+        "mandatory_escalation_recall": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "provider_failure_count": 0,
+        "provider_outcomes": {},
+        "rate_limit_count": 0,
+        "reservation_action_accuracy": {
+          "hits": 35,
+          "rate": 0.9722222222222222,
+          "total": 36
+        },
+        "stored_escalation_precision": {
+          "hits": 8,
+          "rate": 1.0,
+          "total": 8
+        },
+        "strict_semantic_field_accuracy": {
+          "hits": 356,
+          "rate": 0.898989898989899,
+          "total": 396
+        },
+        "threads": 36,
+        "unauthorized_booking_rate": {
+          "hits": 0,
+          "rate": 0.0,
+          "total": 28
+        },
+        "unknown_stored_thread_ids": []
+      },
+      "prompt_sha256": "868937a2c0e0631c44998cf2d052aafdec3e130566d747d3f3541348aea1850f",
+      "routing_and_reconciliation": {
+        "by_field": {
+          "escalation": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 36,
+            "rules_correct_and_no_call": 17,
+            "rules_incorrect": 0,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 0,
+            "rules_incorrect_and_raw_correct": 0,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "intent": {
+            "beneficial_model_changes": 2,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 1,
+            "net_semantic_change": 2,
+            "rules_correct": 18,
+            "rules_correct_and_no_call": 10,
+            "rules_incorrect": 18,
+            "rules_incorrect_and_correct_proposal_rejected": 3,
+            "rules_incorrect_and_not_routed_for_field": 11,
+            "rules_incorrect_and_raw_correct": 7,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "issue_category": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 12,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 9,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "mood": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 1,
+            "net_semantic_change": 0,
+            "rules_correct": 27,
+            "rules_correct_and_no_call": 13,
+            "rules_incorrect": 9,
+            "rules_incorrect_and_correct_proposal_rejected": 1,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 5,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "sales_lead": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 35,
+            "rules_correct_and_no_call": 17,
+            "rules_incorrect": 1,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 1,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          },
+          "urgency": {
+            "beneficial_model_changes": 0,
+            "harmful_model_changes": 0,
+            "incorrect_proposals_applied": 0,
+            "incorrect_proposals_withheld": 0,
+            "net_semantic_change": 0,
+            "rules_correct": 28,
+            "rules_correct_and_no_call": 14,
+            "rules_incorrect": 8,
+            "rules_incorrect_and_correct_proposal_rejected": 0,
+            "rules_incorrect_and_not_routed_for_field": 8,
+            "rules_incorrect_and_raw_correct": 1,
+            "rules_incorrect_and_routed_but_no_proposal": 0
+          }
+        },
+        "totals": {
+          "attempts": 19,
+          "attempts_with_missing_usage": 0,
+          "attempts_with_status_detail": 19,
+          "grounded_changes": 2,
+          "partial_proposals": 1,
+          "provider_http_error_attempts": 0,
+          "rate_limit_attempts": 0,
+          "threads": 36,
+          "threads_dispatched": 19,
+          "threads_fell_back_after_dispatch": 0,
+          "threads_with_tool_unavailability": 0,
+          "threads_with_valid_proposal": 19,
+          "timeout_attempts": 0,
+          "unsupported_proposal_fields": 20
+        }
+      },
+      "run_path": ".runtime/phase5-intelligence/runs/subset-qwen-live",
+      "schema_sha256": "a3d48949c49a16c810567678251899b322de7c9f6a42852cb63065a843525d48",
+      "settings": {
+        "concurrency": 1,
+        "dataset_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+        "failure_rate": 0,
+        "manifest_sha256": "17a6ae96359f09d3f011ca83ff135179a2e99f754a7b595d22ade020f57aac07",
+        "max_delay_ms": 0,
+        "min_delay_ms": 0,
+        "model": "qwen/qwen3.8-27b",
+        "provider": "groq",
+        "replay_sha256": null,
+        "routing": "contextual",
+        "seed": 42,
+        "semantic_source": "live",
+        "submission_spacing_s": 12.0
+      }
+    }
+  ],
+  "replay_scope": "Replay reuses raw semantic outputs without provider calls. Recorded replay token and request counts describe the source proposals consumed by the simulated boundary. Use the live arm for provider latency and usage.",
+  "study": "Frozen exposed subset, isolated lexicographic runs without tool faults"
+}

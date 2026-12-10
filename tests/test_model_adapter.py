@@ -1,11 +1,14 @@
 """The optional Groq path: off by default, bounded, grounded, and never trusted blindly."""
 
+import asyncio
 import json
+from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from agent.deadline import Deadline
-from agent.llm import ModelAdapter, ModelUsage, render_prompt
+from agent.llm import ModelAdapter, ModelUsage, ground, render_prompt
 from agent.settings import Settings
 from tests.conftest import conversation, thread
 
@@ -109,9 +112,10 @@ async def test_an_unsettled_thread_asks_once_and_the_answer_is_used(agent, agent
     assert ticket["intent"] == "status_query"
     assert ticket["usage"] == {"llm_calls": 1, "prompt_tokens": 120, "completion_tokens": 30}
     assert len(provider.calls) == 1
-    assert provider.calls[0]["response_format"]["type"] == "json_schema"
+    assert provider.calls[0]["response_format"] == {"type": "json_object"}
     assert provider.calls[0]["max_completion_tokens"] == model_settings.llm_max_completion_tokens
-    assert provider.calls[0]["response_format"]["json_schema"]["strict"] is True
+    instructions = provider.calls[0]["messages"][0]["content"]
+    assert '"additionalProperties": false' in instructions
 
 
 async def test_a_new_question_in_another_request_family_can_use_the_model(
@@ -187,7 +191,9 @@ async def test_current_grounding_rejects_absent_or_withdrawn_escalation(
 def test_the_prompt_carries_roles_ids_and_the_clock_but_not_phone_numbers():
     conv = conversation([{"text": "Service chahiye", "phone": "+919812012345"}], now=WHEN)
     prompt = render_prompt(conv, frozenset({"intent"}))
-    assert "id=m1" in prompt and "customer" in prompt and WHEN in prompt
+    data = json.loads(prompt)
+    assert data["now"] == WHEN
+    assert data["thread"][0]["id"] == "m1" and data["thread"][0]["sender"] == "customer"
     assert "9812012345" not in prompt
 
 
@@ -454,3 +460,134 @@ async def test_a_rejected_proposal_is_recorded_as_uncertainty_not_silently_dropp
     ticket = (await agent.post("/process", json=body)).json()
     assert ticket["intent"] == "other", "an ungrounded proposal changes nothing"
     assert ticket["usage"]["llm_calls"] == 1
+
+
+async def test_groq_status_and_schema_error_are_recorded_without_response_text(model_settings, caplog):
+    class Rejected(Exception):
+        response = SimpleNamespace(status_code=400, headers={})
+        body = {"error": {"code": "json_validate_failed", "failed_generation": "private response body"}}
+
+    usage = ModelUsage()
+    assert await ask(ModelAdapter(model_settings, client=FakeProvider(Rejected())), usage=usage) is None
+    (attempt,) = usage.attempts
+    assert (attempt.outcome, attempt.http_status, attempt.provider_code) == (
+        "StructuredGenerationError",
+        400,
+        "json_validate_failed",
+    )
+    assert attempt.completion_tokens is None and usage.reported_calls == 0
+    assert "private response body" not in caplog.text
+
+
+async def test_groq_120b_uses_strict_schema_and_awaits_the_sdk_parser(model_settings):
+    response = FakeResponse(proposal_json(), (31, 19))
+    response.usage.completion_tokens_details = SimpleNamespace(reasoning_tokens=7)
+
+    async def parse():
+        return response
+
+    async def complete(**payload):
+        assert payload["model"] == "openai/gpt-oss-120b"
+        assert payload["response_format"]["json_schema"]["strict"] is True
+        return SimpleNamespace(parse=parse, headers={"x-ratelimit-remaining-requests": "57"})
+
+    settings = model_settings.model_copy(update={"llm_model": "openai/gpt-oss-120b"})
+    usage = ModelUsage()
+    provider = FakeProvider()
+    provider.with_raw_response = SimpleNamespace(create=complete)
+    assert await ask(ModelAdapter(settings, client=provider), usage=usage) is not None
+    assert usage.calls == usage.reported_calls == 1 and usage.attempts[0].reasoning_tokens == 7
+    assert usage.attempts[0].rate_headers == {"x-ratelimit-remaining-requests": "57"}
+
+
+@pytest.mark.parametrize(("finish", "expected"), [("STOP", "valid"), ("MAX_TOKENS", "TruncatedResponse")])
+async def test_gemini_native_schema_and_reasoning_accounting(model_settings, finish, expected):
+    def complete(request):
+        assert request.url.path == "/v1beta/models/gemini-3.6-flash:generateContent"
+        assert request.headers["x-goog-api-key"] == "test-key" and not request.url.query
+        config = json.loads(request.content)["generationConfig"]
+        assert config["responseJsonSchema"]["additionalProperties"] is False
+        assert config["responseMimeType"] == "application/json"
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "finishReason": finish,
+                        "content": {
+                            "parts": [
+                                {"text": "not part of the proposal", "thought": True},
+                                {"text": proposal_json()},
+                            ]
+                        },
+                    }
+                ],
+                "usageMetadata": {
+                    "promptTokenCount": 27,
+                    "candidatesTokenCount": 18,
+                    "thoughtsTokenCount": 9,
+                },
+            },
+        )
+
+    settings = model_settings.model_copy(
+        update={"llm_provider": "Gemini", "llm_model": "gemini-3.6-flash", "llm_api_key": "test-key"}
+    )
+    usage = ModelUsage()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(complete)) as transport:
+        result = await ask(ModelAdapter(settings, client=transport), usage=usage)
+    assert (result is not None) is (finish == "STOP")
+    assert usage.attempts[0].outcome == expected
+    assert usage.reported_calls == usage.calls == 1
+    assert usage.completion_tokens == 27 and usage.attempts[0].reasoning_tokens == 9
+
+
+async def test_model_timeout_is_bounded_and_has_no_usage(model_settings):
+    async def hold(*args, **kwargs):
+        await asyncio.sleep(2)
+
+    provider = FakeProvider()
+    provider.create = hold
+    usage = ModelUsage()
+    settings = model_settings.model_copy(update={"llm_timeout_s": 0.01})
+    assert await ask(ModelAdapter(settings, client=provider), usage=usage) is None
+    assert usage.calls == 1 and usage.reported_calls == 0
+    assert usage.attempts[0].outcome == "TimeoutError"
+
+
+@pytest.mark.parametrize(
+    ("quote", "sender", "intent", "accepted"),
+    [
+        ("Where along the worklist is my car at this point?", "customer", "status_query", True),
+        ("worklist", "customer", "status_query", False),
+        ("Where along the worklist is my car at this point?", "dealer", "status_query", False),
+        ("What should I pay on this invoice?", "customer", "status_query", False),
+    ],
+)
+def test_contextual_intent_requires_a_complete_current_customer_request(quote, sender, intent, accepted):
+    text = quote if quote != "worklist" else "Where along the worklist is my car at this point?"
+    conv = conversation([{"text": text, "sender": sender}])
+    raw = proposal_json(intent=intent, evidence=[says("intent", quote)])
+    result = ground(raw, conv, contextual=True)
+    assert (result.value("intent") == intent) is accepted
+
+
+async def test_contextual_route_review_later_request_and_project_the_accepted_quote(
+    agent_app, model_settings, tools_state
+):
+    from agent.contracts import Thread
+    from agent.workflow import process_thread
+
+    earlier = "Please give me the next insurance renewal price."
+    later = "Where along the worklist is my car at this point?"
+    provider = FakeProvider(
+        FakeResponse(proposal_json(intent="status_query", evidence=[says("intent", later, "m2")]), (90, 30))
+    )
+    settings = model_settings.model_copy(update={"llm_routing": "contextual"})
+    original = Thread.model_validate(thread([{"text": earlier}, {"text": later}]))
+    ticket, trace = await process_thread(
+        original, agent_app.state.http, settings, ModelAdapter(settings, client=provider)
+    )
+    assert ticket.intent == "status_query" and trace.model_accepted == ("intent",)
+    assert [item.quote for item in trace.evidence if item.field == "intent"] == [later]
+    assert ticket.booking.slot_id is None and [row["slot_id"] for row in tools_state.TICKETS] == [None]

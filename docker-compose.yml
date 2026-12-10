@@ -19,8 +19,10 @@ services:
     environment:
       MOCK_TOOLS_URL: "http://mock-tools:8081"
       LLM_PROVIDER: "${LLM_PROVIDER:-groq}"
-      LLM_MODEL: "${LLM_MODEL:-openai/gpt-oss-20b}"
+      LLM_MODEL: "${LLM_MODEL:-qwen/qwen3.8-27b}"
       LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_ROUTING: "${LLM_ROUTING:-contextual}"
+      LLM_REASONING_EFFORT: "${LLM_REASONING_EFFORT:-}"
       APP_PROFILE: "grading"
     depends_on:
       - mock-tools

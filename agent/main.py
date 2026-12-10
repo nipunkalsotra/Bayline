@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
     log.info(
         "bayline started profile=%s mode=%s",
         config.app_profile,
-        "groq" if config.llm_enabled else "rules-only",
+        config.provider if config.llm_enabled else "rules-only",
     )
     try:
         yield
@@ -56,7 +56,7 @@ async def lifespan(app: FastAPI):
 @router.get("/healthz")
 async def healthz(request: Request) -> JSONResponse:
     config = config_for(request.app)
-    mode = "groq" if config.llm_enabled else "rules-only"
+    mode = config.provider if config.llm_enabled else "rules-only"
     headers = {"Cache-Control": "no-store"}
     if config.app_profile == "web":
         workspace = request.app.state.workspace

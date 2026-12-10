@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     workspace_db: str = Field(default=".runtime/workspace.sqlite3", alias="WORKSPACE_DB")
 
     llm_provider: str = Field(default="groq", alias="LLM_PROVIDER")
-    llm_model: str = Field(default="openai/gpt-oss-20b", alias="LLM_MODEL")
+    llm_model: str = Field(default="qwen/qwen3.8-27b", alias="LLM_MODEL")
     llm_api_key: str = Field(default="", alias="LLM_API_KEY")
 
     # One absolute budget per request; the write window is carved out of it.
@@ -25,15 +25,17 @@ class Settings(BaseSettings):
     llm_max_calls_per_thread: int = Field(default=2, alias="LLM_MAX_CALLS_PER_THREAD")
     llm_max_completion_tokens: int = Field(default=600, alias="LLM_MAX_COMPLETION_TOKENS")
     llm_max_concurrency: int = Field(default=4, alias="LLM_MAX_CONCURRENCY")
-    # Reasoning models spend the completion budget thinking; keep it low so the JSON still fits.
-    llm_reasoning_effort: str = Field(default="low", alias="LLM_REASONING_EFFORT")
-    # "uncertainty" asks only where the rules left a field open; "always" asks whenever any
-    # semantic field could be reviewed. Used to measure the two routings against each other.
-    llm_routing: str = Field(default="uncertainty", alias="LLM_ROUTING")
+    # An empty override uses the transport's model-specific default.
+    llm_reasoning_effort: str = Field(default="", alias="LLM_REASONING_EFFORT")
+    llm_routing: str = Field(default="contextual", alias="LLM_ROUTING")
+
+    @property
+    def provider(self) -> str:
+        return self.llm_provider.strip().lower()
 
     @property
     def llm_enabled(self) -> bool:
-        return bool(self.llm_api_key) and self.llm_provider.lower() == "groq"
+        return bool(self.llm_api_key) and self.provider in {"groq", "gemini"}
 
 
 settings = Settings()

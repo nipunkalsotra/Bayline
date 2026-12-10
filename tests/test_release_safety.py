@@ -142,6 +142,22 @@ async def test_directional_change_does_not_carry_an_old_window(agent, tools_stat
 
 
 @pytest.mark.parametrize(
+    ("change", "slot"),
+    [
+        ("Please move it from Thursday to Friday 15 January afternoon.", "S0115A"),
+        ("Thursday ki jagah Friday 15 January दोपहर kar dijiye.", "S0115A"),
+        ("Please move it from Thursday to Friday 16 January afternoon.", None),
+    ],
+)
+async def test_weekday_validation_uses_only_the_directed_destination(agent, tools_state, change, slot):
+    body = thread([{"text": "Please book Thursday morning for service."}, {"text": change}])
+    response = await agent.post("/process", json=body)
+    assert response.status_code == 200
+    assert response.json()["booking"]["slot_id"] == slot
+    assert [row["slot_id"] for row in tools_state.TICKETS] == [slot]
+
+
+@pytest.mark.parametrize(
     ("selection", "slot"),
     [
         ("Afternoon hi kar dijiye.", "S0114A"),

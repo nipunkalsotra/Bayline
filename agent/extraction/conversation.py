@@ -577,27 +577,24 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             continue
         dates = [hit for hit in live_hits if not hit.negated and hit.start not in constrained]
         windows = [w for w in windows if not w.negated and (-w.start - 1) not in constrained]
-        if _contradictory_weekday(dates):
-            conflict = True
-            continue
-        distinct_dates = {hit.value for hit in _top_dates(dates)}
-        distinct_windows = {w.value for w in windows}
         directed_change = (
             (builder.existing_booking or builder.date is not None or SERVICE_FRAGMENT_RE.search(clause.text))
             and CHANGE_DIRECTION_RE.search(clause.text)
             and not ALTERNATIVE_RE.search(clause.text)
         )
-        if directed_change:
-            boundary = CHANGE_BOUNDARY_RE.search(clause.text)
-            if boundary:
-                target_start = clause.start + boundary.end()
-                dates = [hit for hit in dates if hit.start >= target_start]
-                windows = [hit for hit in windows if hit.start >= target_start]
-                distinct_dates = {hit.value for hit in _top_dates(dates)}
-                distinct_windows = {hit.value for hit in windows}
-            if len(distinct_dates) > 1:
-                dates = [max(_top_dates(dates), key=lambda hit: hit.start)]
-                distinct_dates = {dates[0].value}
+        boundary = CHANGE_BOUNDARY_RE.search(clause.text) if directed_change else None
+        if boundary:
+            target_start = clause.start + boundary.end()
+            dates = [hit for hit in dates if hit.start >= target_start]
+            windows = [hit for hit in windows if hit.start >= target_start]
+        if _contradictory_weekday(dates):
+            conflict = True
+            continue
+        distinct_dates = {hit.value for hit in _top_dates(dates)}
+        distinct_windows = {w.value for w in windows}
+        if directed_change and not boundary and len(distinct_dates) > 1:
+            dates = [max(_top_dates(dates), key=lambda hit: hit.start)]
+            distinct_dates = {dates[0].value}
         if len(distinct_dates) > 1 or len(distinct_windows) > 1:
             conflict = True
             continue
