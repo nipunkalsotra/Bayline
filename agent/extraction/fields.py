@@ -12,8 +12,14 @@ from agent.contracts import Escalation, SalesLead
 from agent.extraction.conversation import (
     ALTERNATIVE_RE,
     CANCEL_MARKER_RE,
+    CONDITIONAL_RE,
+    CREATE_BOOKING_RE,
     EXISTING_BOOKING_RE,
+    EXISTING_BOOKING_REFERENCE_RE,
+    EXPLICIT_BOOKING_RE,
+    NO_RESERVATION_RE,
     REQUEST_MARKER_RE,
+    SELF_COLLECTION_RE,
     ConsentState,
     SlotState,
 )
@@ -28,8 +34,11 @@ from agent.extraction.evidence import (
     Clause,
     Conversation,
     Evidence,
+    Polarity,
     Strength,
+    Temporal,
 )
+from agent.extraction.identity import vehicle_mentions
 
 BOOKING_INTENTS = ("service_booking", "reschedule", "pickup_drop")
 DEALERSHIP_DOMAIN: re.Pattern[str] | None = None  # built once the field patterns exist
@@ -39,13 +48,16 @@ LEGAL_ACTION_RE = re.compile(
     r"consumer (?:court|forum)|उपभोक्ता (?:अदालत|फोरम)|legal (?:notice|action|route|steps)"
     r"|कानूनी (?:नोटिस|कार्रवाई)"
     r"|\bfir\b|एफआईआर|police (?:complaint|station|mein)|पुलिस (?:में|शिकायत)|\bthana\b|थाना"
-    r"|file (?:a )?(?:case|complaint|suit)|case (?:file|dayar|karunga|karungi)|मुकदमा"
+    r"|file (?:a )?(?:case|suit)|case (?:file|dayar|karunga|karungi)|मुकदमा"
     r"|court (?:mein|jaunga|jaungi)"
-    r"|अदालत (?:में|जाऊं)|शिकायत दर्ज|complaint (?:register|darj)|sue (?:you|them)|notice (?:bhej|serve)"
+    r"|अदालत (?:में|जाऊं)|sue (?:you|them)|notice (?:bhej|serve)"
     r"|vakil (?:se|ke through|ko)|वकील (?:से|के जरिए|को)|lawyer (?:se|ke through|ko|will|notice)"
     r"|through (?:my|our) lawyer|legal cell|ombudsman"
 )
-LEGAL_PROFESSION_RE = re.compile(r"\blawyer\b|\badvocate\b|वकील|\bvakil\b|\bcourt\b|अदालत")
+LEGAL_WITHDRAWAL_RE = re.compile(
+    r"\b(?:withdraw|retract|drop)\b.{0,24}\b(?:legal (?:threat|action|notice)|police complaint|lawsuit)\b"
+    r"|\blegal\b.{0,24}\b(?:wap[ai]s|withdraw)\b|कानूनी.{0,26}वापस"
+)
 SAFETY_RE = re.compile(
     r"brake\w*\b[^.!?\n]{0,18}\b(?:fail\w*|not work\w*|nahi lag\w*|spongy|soft|gayab|jam\w*)\b"
     r"|\bbrake fail\w*|\bno brakes?\b"
@@ -57,6 +69,18 @@ SAFETY_RE = re.compile(
     r"|बीच (?:रोड|सडक|रास्ते)|\bbreakdown\b|\btow\b|\btowing\b|\btow karwa"
     r"|steering\s?(?:fail|jam|lock|heavy ho|chhod)|स्टीयरिंग\s?(?:जाम|भारी|फेल)"
     r"|\bairbag\b.{0,20}(?:open|khul|deploy)|wheel (?:came off|nikal gaya)"
+    r"|(?:\b(?:brake )?pedal\b|पैडल).{0,36}(?:\bs[iau]nk\w*\b|\bbottom\w* out\b"
+    r"|\b(?:go\w*|drop\w*|travel\w*|push\w*)\b.{0,18}\b(?:floor|bottom)\b"
+    r"|neeche (?:tak|chal\w*|ja\w*)|नीचे (?:तक|चल|जा))"
+    r"|\bsteering\b.{0,22}\b(?:became unresponsive|stopped responding)\b"
+    r"|\b(?:tyre|tire)\s+sidewall\s+(?:has|is|was)\b.{0,16}\b(?:cut|gouge|bulge|split|tear|damag)\w*"
+    r"|\b(?:tyre|tire)\s+(?:has|with)\b.{0,16}\bsidewall\s+(?:cut|gouge|bulge|split|tear|damag)\w*"
+)
+STEERING_SYMPTOM_RE = re.compile(r"\bsteering\b.{0,24}\b(?:jhatka|jerk\w*|pull\w*|tug\w*)\b")
+LOSS_OF_CONTROL_RE = re.compile(
+    r"\blost control\b"
+    r"|\b(?:pulled|veered|swerved)\s+(?:sharply|hard|suddenly)\b"
+    r"|\bapne aap\b.{0,28}\b(?:kheench|mud)\w*\b"
 )
 RESOLVED_RE = re.compile(
     r"\bno (?:more|longer) (?:smoke|smell|problem)|theek ho gaya|ठीक हो गया|\bfixed\b|\bsorted\b"
@@ -64,11 +88,34 @@ RESOLVED_RE = re.compile(
     r"|\bno issue now\b|\bthik ho gaya\b|\bsolve ho gaya\b|\bbaad mein theek\b|\bab (?:bilkul )?sahi hai\b"
     r"|\b(?:now (?:work|works|are working)|(?:work|works|are working) now) (?:fine|normally|properly)\b"
 )
+VEHICLE_SAFE_NOW_RE = re.compile(
+    r"\b(?:car|vehicle)\b.{0,8}\b(?:fine now|safe to drive now|back to normal)\b"
+)
 ABUSE_RE = re.compile(
-    r"\bchor\b|चोर|\bthug\b|\bcheat\w*\b|धोखा|धोखेबाज|\bfraud\b|\bscam\b|\bghatiya\b|घटिया"
-    r"|\bbekaar\b|बेकार|\bfaltu\b|\bfaaltu\b|\bworst\b|\brubbish\b|\bnonsense\b|\bpathetic\b"
+    r"\bchor\b|चोर|\bthug\b|\bcheat\w*\b|धोखा|धोखेबाज|\bfraud\b|\bscammer\w*\b|\bghatiya\b|घटिया"
+    r"|\bbekaar\b(?!\s+(?:chakkar|trip)\b)|बेकार(?!\s+चक्कर)|\bfaltu\b|\bfaaltu\b"
+    r"|\bworst\b|\brubbish\b|\bnonsense\b|\bpathetic\b"
     r"|\bbadtameez\b|बदतमीज|\bshameless\b|\bbesharam\b|\bidiot\b|\bstupid\b|\buseless\b|\bdisgusting\b"
     r"|\bluteray?\b|लूट|\bloot (?:rahe|liya)\b|\bblackmail\b"
+)
+DIRECT_ABUSE_RE = re.compile(
+    r"\b(?:nikamm[eai]|nalayak|naalayak|bedimaa[kg])\b|निकम्म|नालायक"
+    r"|\b(?:aap|tum)\s+(?:log\s+)?(?:jhoot[he]*|jhooth[ea]*)\s+h[oae]\b"
+    r"|\bbewakoof bana\w*\b.{0,18}\b(?:ho|aap|tum)\b"
+    r"|\b(?:your (?:shop|dealership|workshop|service)|you are running)\b.{0,14}\b(?:a )?scam\b"
+)
+DIRECT_NEGATED_ABUSE_RE = re.compile(r"\b(?:aap|tum)\s+(?:log\s+)?kaam ke (?:layak|laayak) nahi\s+h[oae]\b")
+DIRECT_BLAME_RE = re.compile(
+    r"\bgalti (?:tumhari|aapki)\b|\byour fault\b|\bhow dare you\b"
+    r"|\b(?:time|samay)\b.{0,25}\bvalue\b.{0,15}\b(?:aapko|tumhe)\b"
+)
+_ABOUT_US = (
+    r"\babout (?:you\b|this (?:place|dealership|workshop|service)\b"
+    r"|your\b(?:\s+\w+){0,4}?\s+(?:dealership|workshop|staff|people|team|service|garage|showroom)\b)"
+)
+_PUBLIC_VENUE = (
+    r"\b(?:online|google|facebook|insta\w*|twitter|youtube|social media|reviews?|everywhere|publicly|everyone"
+    r"|every|all)\b"
 )
 PUBLIC_THREAT_RE = re.compile(
     r"(?:review|rating)\w*\s?(?:likh|daal|dalung|dunga|dungi|post|kar dunga|de dunga)"
@@ -80,11 +127,47 @@ PUBLIC_THREAT_RE = re.compile(
     r"[^.!?\n]{0,80}\b(?:tag|warn|expose|everyone|public|dekh lena)\b"
     r"|\bsabko bata\w*\b|सबको बता|\bexpose\b|\bwarn everyone\b|\blet everyone (?:see|know)\b"
     r"|\bhow you treat\b|\bmedia\b.{0,20}(?:jaunga|jaungi|bata)"
+    # A first-person promise to publish about us somewhere public: "I'll write about you on every
+    # review site". "I'll tell my wife about your exchange offer" is not one.
+    r"|\b(?:i|we)(?:'ll|’ll| will| shall| am going to| would)\s+(?:\w+\s+){0,2}?"
+    r"(?:post|write|leave|share|put|upload|publish|tell|tweet)\b[^.!?\n]{0,50}"
+    rf"(?:{_ABOUT_US}[^.!?\n]{{0,40}}{_PUBLIC_VENUE}|{_PUBLIC_VENUE}[^.!?\n]{{0,40}}{_ABOUT_US}"
+    r"|\b(?:every|all|each|any)\s+(?:\w+\s+){0,2}?(?:reviews?|ratings?|sites?|platforms?|forums?)\b)"
+    r"|\b(?:give|leave|rate)\s+(?:you|u|it|this|your \w+)?\s*(?:a |an )?(?:one|1|zero|0|half)[- ]?stars?\b"
+    r"|\btweet\w*\s+about\b|\btag (?:you|your)\b"
+    r"|(?:रिव्यू|रेटिंग)[^।.!?\n]{0,30}(?:लिख|डाल|पोस्ट)"
 )
+# A promised review that praises us is not a threat, unless the praise is negated ("not good").
+PAST_PRAISE_RE = re.compile(r"\bused to\b|\bwas\b|\bwere\b|\bpehle\b|\bearlier\b")
+PRAISE_RE = re.compile(
+    r"\b(?:good(?! for nothing| (?:morning|evening|afternoon|night|day)\b)|great|positive|excellent|nice"
+    r"|best|glowing|badhiya|achh?a|acch?a"
+    r"|5[- ]?star|five[- ]?star)\b|बढ़िया|बढिया|अच्छ"
+)
+LOW_RATING_RE = re.compile(r"\b(?:one|1|zero|0|half|no)[- ]?stars?\b")
+# A concrete grievance in the same message: profanity aimed at it is anger.
+# A grievance about the dealership's work, not the customer's own situation ("I'm still not ready").
+GRIEVANCE_RE = re.compile(
+    r"\b(?:car|vehicle|gaadi|it|bill|invoice|work|repair)\b[^.!?]{0,25}"
+    r"\b(?:still not|not (?:yet )?(?:ready|fixed|done|working)|(?:ready|theek|thik) nahi)\b"
+    r"|\bcharged? (?:me )?(?:twice|double)\b|\bovercharg\w*|\bdouble charg\w*"
+    r"|\bwrong (?:bill|invoice|amount|charge)\b|\bridiculous\b|\bunacceptable\b"
+    r"|\b(?:nobody|no one)\b[^.!?]{0,25}\b(?:called|replied|answered|responded|picked|helped|came)\b"
+)
+# Profanity about traffic, or as an intensifier of praise ("fucking fast"), is not aimed at us.
+PROFANITY_ELSEWHERE_RE = re.compile(
+    r"\b(?:bloody|damn|fucking|f\w*ing|crap|shitty|wtf)\b[^.!?]{0,12}?\b(?:traffic|rain|weather|jam|roads?|fast"
+    r"|quick|cheap|good|great|awesome|amazing)\b"
+)
+# Profanity is rage when it is aimed at a grievance ("bloody ridiculous"), not at traffic.
+PROFANITY_RE = re.compile(r"\bbloody\b|\bdamn(?:ed)?\b|\bcrap\b|\bsh[i1]t+\w*\b|\bbakwas\b|बकवास")
+# Strong profanity is anger unless it is aimed elsewhere or intensifies praise.
+STRONG_PROFANITY_RE = re.compile(r"\bf+u+c*k\w*\b|\bbullshit\b|\bwtf\b")
 # A threat is about what the customer is going to do, not what they already did.
 THREAT_INTENT_RE = re.compile(
-    r"\b(?:will|gonna|going to|shall)\b|\b\w+(?:unga|ungi|enge|ungaa)\b|\bdalung\w*\b"
+    r"\b(?:will|gonna|going to|shall)\b|\b(?:i|we)['’]ll\b|\b\w+(?:unga|ungi|enge|ungaa)\b|\bdalung\w*\b"
     r"|\blikhung\w*\b|\bkar dung\w*\b|\bde dung\w*\b|\bbata dung\w*\b|\bagar\b|अगर"
+    r"|(?:ूंगा|ूँगा|ूंगी|ूँगी|ेंगे|दूंगा|दूँगा|दूंगी)"
     r"|\bif\b|\botherwise\b|\bwarna\b|वरना|\btak nahi\b|\bdekh lena\b|देख लेना|\bthreat\w*\b"
 )
 REFUSAL_RE = re.compile(
@@ -129,6 +212,17 @@ PICKUP_RE = re.compile(
     r"|घर से (?:पिक|ले|उठा)|\bcollect (?:my|the) car\b|\blene aa\w*\b|लेने आ|\butha\s?(?:lijiye|dijiye|lo|le)\b"
     r"|उठवा\s?(?:लीजिए|दीजिए|दो)|\bhome pick\b|\bdrop (?:back|home|at home)\b|\bdeliver (?:home|back)\b"
     r"|\bgaadi bhej (?:do|dijiye|den)\b|\bdriver bhej\w*\b|\bdriver send\b|\bsend (?:a |your )?driver\b"
+    r"|\bghar (?:pe|par) drop\b"
+    # Hinglish "ghar se le/utha" and Devanagari "घर से उठा" already read the source location as
+    # what makes a request a pickup. English only read the literal word "car", so the same
+    # request classified differently in English than in the other two scripts. Same concept.
+    r"|\b(?:collect|pick ?up|pick|fetch)\b[^.!?]{0,40}\bfrom (?:my |our |the |his |her )?"
+    r"(?:home|house|place|residence|address|flat|apartment|society|office)\b"
+    r"|(?:गाडी|कार)\s+उठा\s*(?:लीजिए|लीजिये|दीजिए|दो)"
+    # Asking us to deliver the car *to* the customer's place mirrors collecting it from there.
+    r"|(?:\b(?:could|can|would|will) you\b|\bplease\b|\bkindly\b|^\W*)[^.!?]{0,15}?\b(?:drop|deliver|bring)\b"
+    r"[^.!?]{0,20}\b(?:at|to) (?:my|our) "
+    r"(?:home|house|place|residence|address|flat|apartment|society|office)\b"
 )
 SELF_DROP_RE = re.compile(
     r"\bmyself\b|\bkhud (?:le|aa|hi|drop)\w*\b|खुद (?:ले|आ)|\bmain hi (?:le|aa)\w*\b"
@@ -145,14 +239,14 @@ BILLING_RE = re.compile(
     r"\bbill\w*\b|\binvoice\b|\bpayment\b|\bpay\b|\bpaid\b|\bpaisa\b|\bpaise\b|पैसे|\bcharge\w*\b"
     r"|\brefund\b|बकाया|भुगतान|बिल|\bovercharg\w*\b|\bestimate\b|\bquotation\b|रुपये"
     r"|\bupi\b|\butr\b|\bbalance\b|\bpending amount\b|\bdues?\b|कीमत|\bquote\b"
-    r"|\bkitna (?:hua|lagega|banta)\b"
+    r"|\bkitna (?:hua|lagega|banta)\b|\bowe[sd]?\b|\bowing\b"
 )
 # A money question, as opposed to a passing mention of a bill or an estimate.
 BILLING_QUESTION_RE = re.compile(
     r"\bkitn[ae]\b|कितन|\bhow much\b|\bpay\w*\b|\bpaid\b|\brefund\b|\bpending\b|\bbaki\b|बकाया"
     r"|\bdues?\b|\bbalance\b|\bovercharg\w*\b|\bkab tak bhar\b|\bbharna hai\b|\bpayment\b"
     r"|भुगतान|\bbill (?:kitna|kya|bhej|do|dijiye)\b|\bamount\b|\bcharge\w* (?:kitna|kya|lage)\b"
-    r"|\butr\b|\bupi\b|\btransfer\b|\bkisko\b|\bpayee\b|\baccount\b"
+    r"|\butr\b|\bupi\b|\btransfer\b|\bkisko\b|\bpayee\b|\baccount\b|\bowe[sd]?\b|\bowing\b"
 )
 THEFT_RE = re.compile(
     r"\bmissing\b|\bchori\b|चोरी|\bstolen\b|गायब|\bgayab\b|\bnikal liya\b|\bwallet\b|\bcash\b"
@@ -164,8 +258,16 @@ STATUS_RE = re.compile(
     r"|\bho ga(?:ya|yi|ye)\b.{0,15}\bkya\b|\bkya\b.{0,15}\bho ga(?:ya|yi|ye)\b"
     r"|\bhua (?:kya|hai)\b|\bkya hua\b|क्या हुआ|\bstatus\b|\bupdate\b"
     r"|हो (?:गई|गया)\b|\bpart\w* (?:aa\w*|mil\w*)\b|पार्ट्स आ|\bkitna time\b|\bhow long\b|\bwhen will\b"
-    r"|\bcollection area\b|\bcan i collect\b|\bready for (?:collection|pickup|pick-up)\b"
+    r"|\bcollection area\b|\bcan i collect\b|\bready for (?:collection|pickup|pick-up|delivery)\b"
     r"|\ble jaa\w* (?:sakta|sakti|hu)\b"
+    # English asks about readiness by inverting the auxiliary, which then opens the question:
+    # "is my car ready", "sir, has it been done". "I want to have it done" is a causative.
+    r"|^\W*(?:(?:sir|hi|hello|ok|okay|so|and|also|ji|ma'?am)\W+)?(?:is|are|has|have|will)\s+"
+    r"(?:my |the |our |your )?"
+    r"(?:car|vehicle|gaadi|it|service|work|repair|job)\b(?:\s+\w+){0,3}?\s+(?:ready|done|finished|completed?)\b"
+    r"(?![^.!?]*\bif\b)"  # "will it be ready if I drop it Monday" asks about a prospective visit
+    # How far the work has got: "kaam kahaan tak pahuncha", "how far the service has got".
+    r"|\bkaha?a?n tak\b|कहाँ तक|कहां तक|\bhow far\b"
 )
 # "After the service ..." only complains when the clause also reports something wrong.
 AFTER_SERVICE_RE = re.compile(
@@ -173,11 +275,48 @@ AFTER_SERVICE_RE = re.compile(
     r"|तब से|\bsince (?:yesterday|last|the)\b|\bpichli baar\b|पिछली बार"
 )
 COMPLAINT_RE = re.compile(
-    r"\bstill\b|\babhi bhi\b|अभी भी|\bnahi hui\b|नहीं हुई|\bnot done\b|\bnot fixed\b|\bsame problem\b"
+    r"\bstill (?:not|no|waiting|broken|wrong|unfixed|leaking)\b|\babhi bhi\b|अभी भी"
+    r"|\bnahi hui\b|नहीं हुई|\bnot done\b|\bnot fixed\b|\bsame problem\b"
     r"|\bwahi problem\b|\bproblem again\b|\bgrease\b|\bdaag\b|दाग|\bdamaged\b|\bbina puche\b|बिना पूछे"
     r"|\bshikayat\b|शिकायत|\bcomplain\w*\b|\bgalti\b|गलती|\bpoor (?:work|service|quality)\b"
     r"|\bkharab kar\b|\bworse\b|\bbadtar\b|\bovercharg\w*\b|\bcheating\b|\bchor\b"
 )
+# "Taiyaar hai ya nahi?" / "ready or not?": a yes-no question tag. It only stops the tag from
+# cancelling a *status* question. Everywhere else negation stays as it was, so a tag can never
+# turn a negated or unresolved statement into an assertion.
+STATUS_QUESTION_TAG_RE = re.compile(r"\b(?:ya|or)\s+(?:nahi+n?|nai|not)\b|या\s+(?:नहीं|नही)")
+# A scheduling act proper. "Service" alone is not one: it is also the work a customer asks about.
+BOOKING_ACT_RE = re.compile(r"\b(?:book\w*|reserv\w*|schedul\w*|slot|appointment)\b|बुक|स्लॉट|अपॉइंटमेंट")
+# A stative booking predicate: the customer *has* an appointment ("service Monday subah book hai",
+# "slot Friday tha", "aaj shaam ka tha", "my appointment is on", "बुक है"). A later request for a
+# time then moves that appointment rather than asking for a new one.
+STATED_BOOKING_RE = re.compile(
+    r"\b(?:book|booked|confirm|confirmed|scheduled)\s+"
+    r"(?:hai|tha|thi|h|hua (?:hai|tha)|kiya (?:hai|tha)|karaya (?:hai|tha))\b"
+    r"|\bfix\s+(?:hai|tha|thi|h)\b|\b(?:booking|slot|appointment)\s+(?:hai|tha|thi)\b"
+    # "aaj shaam ka tha", "Monday ka tha": a day or time that was the appointment.
+    r"|\b(?:subah|shaam|dopahar|morning|evening|afternoon|monday|tuesday|wednesday|thursday|friday|saturday"
+    r"|kal|aaj|\d{1,2})\s+(?:ka|ki)\s+(?:tha|thi)\b"
+    r"|\bslot\b[^.!?]{0,25}\b(?:tha|thi)\b"
+    r"|\b(?:is|was)\s+(?:booked|scheduled)\b|\b(?:my|the|existing)\s+(?:booking|appointment|slot)\s+"
+    r"(?:(?:is|was)\s+)?(?:on|for|at)\b|\balready booked\b|\bi have (?:a|an) (?:booking|appointment|slot)\b"
+    r"|book\s+(?:है|था|थी)|बुक\s+(?:है|था|थी)|बुकिंग\s+(?:है|थी)|(?:का|की)\s+(?:था|थी)|स्लॉट.{0,22}(?:था|थी)"
+)
+# A previous occasion: "pichli baar slot Saturday ka tha" recalls a past visit, not a booking held.
+PAST_OCCASION_RE = re.compile(
+    r"\bpichh?li baar\b|पिछली बार|\blast (?:time|month|week|year)\b|\bpichh?le (?:hafte|mahine|saal)\b"
+    r"|पिछले (?:हफ्ते|महीने|साल)|\bprevious(?:ly)?\b|\bearlier (?:this|last) (?:month|year)\b"
+)
+# Asking us to register a grievance: "log a complaint", "complaint darj kijiye", "शिकायत लिख लीजिए".
+COMPLAINT_FILING_RE = re.compile(
+    r"\b(?:log|register|file|lodge|raise|note|record|write)\b[^.!?]{0,24}\bcomplaint\b"
+    r"|\b(?:complaint|shikayat)\b[^.!?]{0,20}\b(?:log|register|darj|likh|note|record)\w*"
+    r"|शिकायत[^।.!?]{0,20}(?:दर्ज|लिख|नोट)"
+)
+# Wanting or needing something, which turns "slot ... tha" into a past wish, not a booking held.
+DESIRE_RE = re.compile(r"\bchah\w*\b|चाह|\bwant\w*\b|\bneed\w*\b|\bkarn[ai]\b|\bkarwa\w*\b")
+# Courtesy that accompanies any request; on its own it says nothing about *what* is requested.
+POLITENESS_RE = re.compile(r"please|pls|plz|kripya|कृपया")
 # A fault word in a clause about some other object is not a car fault.
 NON_VEHICLE_SUBJECT_RE = re.compile(
     r"\bphone\b|\bmobile\b|\bhandset\b|फोन|मोबाइल|\blaptop\b|\bcomputer\b|\btv\b|\bwatch\b"
@@ -280,7 +419,8 @@ STRONG_INTEREST: tuple[tuple[str, re.Pattern[str]], ...] = (
         "new_car",
         re.compile(
             r"\btest drive\b|टेस्ट ड्राइव|\bon[- ]?road price\b|\bon[- ]?road kitna\b|\bex[- ]?showroom\b"
-            r"|\bnay[ia] (?:car|gaadi|model|vehicle)\b|नयी? (?:गाडी|कार)|\bnew (?:car|gaadi|vehicle|model)\b"
+            r"|\bnay[ia] (?:car|gaadi|model|vehicle)\b|(?:नई|नयी) (?:गाडी|कार)"
+            r"|\bnew (?:car|gaadi|vehicle|model)\b"
             r"|\bupgrade\b|\bupgrading\b|\bbooking amount\b|\bwaiting period\b|\bdelivery timeline\b"
             r"|\b(?:gaadi|car) dekh rah\w*\b|गाडी देख रहे|\blooking (?:at|for) a (?:new|bigger|larger)\b"
             r"|\b(?:bigger|larger|7[ -]?seater|6[ -]?seater|bada) (?:car|gaadi|suv|vehicle)\b"
@@ -319,6 +459,7 @@ ACQUIRE_RE = re.compile(
     r"|\bpurchase\b|\badd kar\w*\b|\bupgrade\b|\bavailable hai\b|\bmilega\b|\bmilegi\b|\boption\w*\b"
     r"|\binterested\b|\bthinking of\b|\bsoch rah\w*\b|\brenew\w*\b|\bextend\w*\b|\btake (?:the|an)\b"
     r"|\bworth it\b|\bshould i (?:take|get|buy)\b|\brecommend\b|\bsell\b|\bselling\b|\bbech\w*\b"
+    r"|\blene ka plan\b|\ble rahe hain\b"
     r"|\bfit\b|\bfitted\b|\bput in\b|\badd\b|\bchaiye\b"
     r"|\bstock\b|\bdo you (?:have|sell|do|guys)\b|\blooking for\b|\bdhundh\w*\b|\bchaiye\b"
     r"|\bkaun ?sa\b|\bkitna padega\b|\bkitne ka\b|\bfit ho\w*\b|\bmil jay\w*\b"
@@ -355,10 +496,17 @@ SALES_HISTORY_RE = re.compile(
 SALES_WITHDRAWAL_RE = re.compile(
     r"\b(?:no longer|not interested|do(?:n['’]?t| not) want|never wanted|changed my mind)\b"
     r"|\b(?:nahi+n?|nai)\s+(?:chahiye|chaiye|lena|karna)\b|नहीं चाहिए|नहीं लेना"
+    r"|\b(?:plan|purchase|order) (?:cancel\w*|abandoned)\b"
+)
+SALES_NON_PURCHASE_RE = re.compile(
+    r"\b(?:took|already have|my existing|our existing)\b.{0,28}\bextended warrant\w*\b"
+    r"|\b(?:warranty|insurance|policy|zero[- ]depreciation)\b.{0,30}\bcover\w*\b"
+    r"|\b(?:cover|covered)\b.{0,30}\b(?:warranty|insurance|policy)\b"
+    r"|\b(?:driver|mechanic|technician)\b.{0,30}\btest drive\b"
 )
 DIRECTIONAL_NEGATED_SAFETY_RE = re.compile(
     r"\bno brakes?\b|\b(?:not safe|doesn['’]?t feel safe|don['’]?t feel safe)\b"
-    r"|brake\w*\b.*(?:not work|nahi lag)|ब्रेक.*(?:नहीं लग|काम नहीं)|सुरक्षित नहीं"
+    r"|brake\w*\b.*(?:not work|nahi lag|kaam nahi+n? kar)|ब्रेक.*(?:नहीं लग|काम नहीं)|सुरक्षित नहीं"
 )
 DEMAND_RE = re.compile(
     r"\bchahiye\b|चाहिए|\bchaahiye\b|\bjaana hai\b|जाना है|\bbhejna hai\b|भेजना है|\bpakka\b|\bjaldi\b|जल्दी"
@@ -485,7 +633,15 @@ _SAFETY_SUBJECTS = (
 
 
 def _resolves_safety(report: Clause, update: Clause) -> bool:
-    if not update.factual or update.clause_negated or not RESOLVED_RE.search(update.text):
+    if not update.factual or update.polarity is Polarity.NEGATED:
+        return False
+    reported_vehicles = set(vehicle_mentions(report.text))
+    updated_vehicles = set(vehicle_mentions(update.text))
+    if reported_vehicles and updated_vehicles and reported_vehicles.isdisjoint(updated_vehicles):
+        return False
+    if VEHICLE_SAFE_NOW_RE.search(update.text):
+        return True
+    if not RESOLVED_RE.search(update.text):
         return False
     if any(p.search(report.text) and p.search(update.text) for p in _SAFETY_SUBJECTS):
         return True
@@ -498,9 +654,34 @@ def _resolves_safety(report: Clause, update: Clause) -> bool:
     )
 
 
+def _steering_lost_control(conversation: Conversation, clause: Clause) -> bool:
+    return _live_match(clause, STEERING_SYMPTOM_RE) is not None and any(
+        other.message_id == clause.message_id
+        and other.factual
+        and _live_match(other, LOSS_OF_CONTROL_RE) is not None
+        for other in conversation.customer_clauses
+    )
+
+
+def _praises(conversation: Conversation, clause) -> bool:
+    """Current praise in this clause or the one before it: "you deserve a great review, I'll post
+    one everywhere". A greeting ("good morning") or past praise ("used to be great") is not."""
+    return any(
+        _live_match(other, PRAISE_RE) is not None and not PAST_PRAISE_RE.search(other.text)
+        for other in conversation.customer_clauses
+        if other.message_id == clause.message_id and clause.index - 1 <= other.index <= clause.index
+    )
+
+
 def resolve_escalation(conversation: Conversation) -> tuple[Escalation, Evidence | None]:
     """legal_threat > safety_risk > angry, each needing evidence of the thing itself."""
     legal = _matching(conversation, LEGAL_ACTION_RE)
+    withdrawals = _matching(conversation, LEGAL_WITHDRAWAL_RE)
+    if withdrawals:
+        point = withdrawals[-1]
+        legal = [
+            clause for clause in legal if (clause.position, clause.index) > (point.position, point.index)
+        ]
     if legal:
         clause = legal[-1]
         return Escalation(escalate=True, reason="legal_threat"), conversation.evidence(
@@ -515,19 +696,23 @@ def resolve_escalation(conversation: Conversation) -> tuple[Escalation, Evidence
         for c in conversation.customer_clauses
         if c.factual
         and _about_vehicle(c)
+        and not CONDITIONAL_RE.search(c.text)
         and not RESOLVED_RE.search(c.text)
         and (
             _live_match(c, SAFETY_RE) is not None
             or _live_match(c, DIRECTIONAL_NEGATED_SAFETY_RE, denied_counts=True) is not None
+            or _steering_lost_control(conversation, c)
         )
     ]
-    if safety:
-        last = safety[-1]
-        after = [
-            c for c in conversation.customer_clauses if (c.position, c.index) > (last.position, last.index)
-        ]
-        if any(_resolves_safety(last, c) for c in after):
-            safety = []
+    safety = [
+        report
+        for report in safety
+        if not any(
+            (update.position, update.index) > (report.position, report.index)
+            and _resolves_safety(report, update)
+            for update in conversation.customer_clauses
+        )
+    ]
     if safety:
         clause = safety[-1]
         return Escalation(escalate=True, reason="safety_risk"), conversation.evidence(
@@ -540,16 +725,36 @@ def resolve_escalation(conversation: Conversation) -> tuple[Escalation, Evidence
     # These three are hostile however they are phrased: "ek rupaya nahi dungi" contains its own
     # negator, and "if this is not fixed I will post a review" is still a threat.
     anger = _matching(conversation, ABUSE_RE, denied_counts=True)
+    anger += _matching(conversation, DIRECT_ABUSE_RE)
+    anger += _matching(conversation, DIRECT_NEGATED_ABUSE_RE, denied_counts=True)
     threats = _matching(conversation, PUBLIC_THREAT_RE, denied_counts=True)
     anger += [
         c
         for c in threats
-        if THREAT_INTENT_RE.search(conversation.customer_text()) and not POSITIVE_RE.search(c.text)
+        if THREAT_INTENT_RE.search(conversation.customer_text())
+        and not POSITIVE_RE.search(c.text)
+        and (not _praises(conversation, c) or LOW_RATING_RE.search(conversation.views[c.message_id].text))
     ]
     anger += _matching(conversation, REFUSAL_RE, denied_counts=True)
-    weak = _shouted_clauses(conversation) + _matching(conversation, LEGAL_PROFESSION_RE)
-    if not anger and weak and (_any(conversation, FRUSTRATED_RE) or _any(conversation, COMPLAINT_RE)):
-        anger = weak  # shouting or a bare legal word only counts beside a real grievance
+    anger += [
+        c
+        for c in _matching(conversation, STRONG_PROFANITY_RE, denied_counts=True)
+        if not PROFANITY_ELSEWHERE_RE.search(conversation.views[c.message_id].text)
+        and not _praises(conversation, c)
+    ]
+    anger += [
+        c
+        for c in _matching(conversation, PROFANITY_RE, denied_counts=True)
+        if not PROFANITY_ELSEWHERE_RE.search(c.text)
+        and _live_match(c, PRAISE_RE) is None
+        and (
+            FRUSTRATED_RE.search(c.text)
+            or COMPLAINT_RE.search(c.text)
+            or GRIEVANCE_RE.search(conversation.views[c.message_id].text)
+        )
+    ]
+    if not anger and (_any(conversation, FRUSTRATED_RE) or _any(conversation, COMPLAINT_RE)):
+        anger = [c for c in _shouted_clauses(conversation) if DIRECT_BLAME_RE.search(c.text)]
     if anger:
         clause = sorted(anger, key=lambda c: (c.position, c.index))[-1]
         return Escalation(escalate=True, reason="angry"), conversation.evidence(
@@ -598,6 +803,10 @@ class IntentCandidate:
     intent: str
     clause: Clause
     strength: Strength
+    # Synthesised from the resolved slot rather than read off a clause that asks for something.
+    # A reservation is good evidence that a booking exists; it is not evidence about what the
+    # customer is asking for in their last message, which is what the schema defines intent as.
+    derived: bool = False
 
 
 def _intent_candidates(conversation: Conversation, slot: SlotState) -> list[IntentCandidate]:
@@ -610,22 +819,53 @@ def _intent_candidates(conversation: Conversation, slot: SlotState) -> list[Inte
         ConsentState.DEFERRED,
         ConsentState.REJECTED,
     )
+    slot_clauses = [source.clause for source in (slot.date_source, slot.window_source) if source is not None]
     for clause in conversation.customer_clauses:
         text = clause.text
+        if NO_RESERVATION_RE.search(text) or SELF_COLLECTION_RE.search(text):
+            continue
 
         def live(pattern: re.Pattern[str], source: Clause = clause, *, tense: bool = True) -> bool:
             return _live_match(source, pattern, tense_matters=tense) is not None
 
         if live(CANCEL_MARKER_RE, tense=False):
             candidates.append(IntentCandidate("cancel", clause, Strength.STRONG))
-        if live(RESCHEDULE_VERB_RE, tense=False):
+        if (
+            live(RESCHEDULE_VERB_RE, tense=False)
+            or slot.existing_booking
+            and live(EXISTING_BOOKING_REFERENCE_RE)
+            and live(REQUEST_MARKER_RE)
+        ):
             candidates.append(IntentCandidate("reschedule", clause, Strength.STRONG))
-        elif live(REQUEST_MARKER_RE) and EXISTING_BOOKING_RE.search(text):
+        elif (
+            live(REQUEST_MARKER_RE)
+            and EXISTING_BOOKING_RE.search(text)
+            and not CREATE_BOOKING_RE.search(text)
+        ):
             candidates.append(IntentCandidate("reschedule", clause, Strength.WEAK))
         if live(PICKUP_RE, tense=False) and not SELF_DROP_RE.search(text):
             candidates.append(IntentCandidate("pickup_drop", clause, Strength.STRONG))
         # "service karwani thi" is a polite past asking for a service now, so tense is not a filter.
         names_service = live(SERVICE_WORD_RE, tense=False)
+        # Service vocabulary in a status question or a grievance names the work being asked about
+        # or complained about ("the repair status", "disappointed with the service"), not new work.
+        # Only a scheduling act or the requested time in the same clause makes it a booking there.
+        schedules = live(BOOKING_ACT_RE) or clause in slot_clauses
+        asks_status = (
+            _live_match(
+                clause,
+                STATUS_RE,
+                tense_matters=False,
+                denied_counts=STATUS_QUESTION_TAG_RE.search(text) is not None,
+            )
+            is not None
+        )
+        status_topic = asks_status and not schedules
+        grievance_topic = (
+            (live(FRUSTRATED_RE) or COMPLAINT_RE.search(text) is not None)
+            and not schedules
+            and not _requests_action(clause)
+        )
         cancellation = CANCEL_MARKER_RE.search(text)
         if (
             cancellation
@@ -641,17 +881,21 @@ def _intent_candidates(conversation: Conversation, slot: SlotState) -> list[Inte
                 or (live(PROBLEM_RE) and VEHICLE_SUBJECT_RE.search(text) is not None)
             )
         )
-        if names_service or reports_problem:
-            asks = live(REQUEST_MARKER_RE) or scheduling or live(SELF_DROP_RE)
-            if asks:
+        if (names_service or reports_problem) and not (status_topic or grievance_topic):
+            if live(REQUEST_MARKER_RE) or live(SELF_DROP_RE):
                 candidates.append(IntentCandidate("service_booking", clause, Strength.STRONG))
-            elif names_service and reports_problem:
+            elif scheduling or (names_service and reports_problem):
+                # A service word next to a day that some *other* clause put in play is weak:
+                # it corroborates a booking, but on its own it is why service_booking became a
+                # default attractor, absorbing complaints and information requests.
                 candidates.append(IntentCandidate("service_booking", clause, Strength.WEAK))
         elif live(SELF_DROP_RE) and (scheduling or on_topic(conversation)):
             candidates.append(IntentCandidate("service_booking", clause, Strength.STRONG))
         grievance = COMPLAINT_RE.search(text) or live(THEFT_RE, tense=False)
         if clause.factual and AFTER_SERVICE_RE.search(text):
             grievance = grievance or live(PROBLEM_RE) or any(live(p) for _, p in FAULT_PATTERNS)
+        # Dissatisfaction aimed at the dealership's own work is a complaint about that work.
+        grievance = grievance or (grievance_topic and names_service)
         if clause.factual and grievance:
             candidates.append(IntentCandidate("complaint", clause, Strength.STRONG))
         if live(INSURANCE_RE):
@@ -660,19 +904,31 @@ def _intent_candidates(conversation: Conversation, slot: SlotState) -> list[Inte
             asking_money = BILLING_QUESTION_RE.search(text) is not None
             strength = Strength.STRONG if asking_money else Strength.WEAK
             candidates.append(IntentCandidate("payment_query", clause, strength))
-        if live(STATUS_RE, tense=False):
+        if asks_status:
             candidates.append(IntentCandidate("status_query", clause, Strength.STRONG))
     # The clause that supplied the requested slot is itself an ask to be seen, even when it
     # never says "service": "ikkees ko subah rakh do" is a booking request on its own.
     if slot.consent is ConsentState.CUSTOMER_ACCEPTED and slot.consent_source is not None:
-        candidates.append(IntentCandidate("service_booking", slot.consent_source, Strength.STRONG))
+        candidates.append(
+            IntentCandidate("service_booking", slot.consent_source, Strength.STRONG, derived=True)
+        )
     for source in (slot.date_source, slot.window_source):
         if source is None or source.clause is None:
             continue
         if any(c.clause is source.clause and c.intent != "service_booking" for c in candidates):
             continue
-        candidates.append(IntentCandidate("service_booking", source.clause, Strength.STRONG))
+        candidates.append(IntentCandidate("service_booking", source.clause, Strength.STRONG, derived=True))
     return candidates
+
+
+def _requests_action(clause: Clause) -> bool:
+    """A live request marker other than bare courtesy: "karwani hai", "need", "book", "send"."""
+    return any(
+        not POLITENESS_RE.fullmatch(match.group(0))
+        and not clause.negated(match.start(), match.end())
+        and not clause.historical(match.start(), match.end())
+        for match in REQUEST_MARKER_RE.finditer(clause.text)
+    )
 
 
 # Within one thread an explicit action request outranks a description of a problem.
@@ -686,23 +942,103 @@ INTENT_PRECEDENCE = (
     "payment_query",
     "status_query",
 )
+INFORMATION_INTENTS = frozenset({"insurance_renewal", "payment_query", "status_query"})
+
+
+def _is_explicit_request(conversation: Conversation, clause: Clause) -> bool:
+    lo, hi = conversation._enclosing_sentence(clause.message_id, clause.start, clause.end)
+    return (
+        _live_match(clause, REQUEST_MARKER_RE) is not None
+        or "?" in conversation.views[clause.message_id].text[lo:hi]
+    )
+
+
+def _at(candidate: IntentCandidate) -> tuple[int, int]:
+    return candidate.clause.position, candidate.clause.index
+
+
+# The two classes a thread falls into when nothing more specific is established: anything that
+# names service work with a day in play, and anything a distressed customer says. Measured on an
+# independent set they absorbed 36 and 6 wrong predictions respectively, which is what makes them
+# worth re-examining against a later, explicit request. The other seven classes are specific
+# enough that class precedence is the better judge, and recency between two questions about the
+# same subject says nothing useful.
+INTENT_ATTRACTORS = frozenset({"service_booking", "complaint"})
+
+
+# "Pehle charges bata dijiye" / "before that, tell me the cost" asks for something the customer
+# wants *first*, on the way to the request already made. It is a precondition, not a replacement.
+PRECONDITION_RE = re.compile(r"\bpehle\b|पहले|\bfirst\b|\bbefore (?:that|you|we)\b|\bitna bata\b")
+
+
+def _operative(
+    conversation: Conversation, candidates: list[IntentCandidate], chosen: IntentCandidate
+) -> IntentCandidate:
+    """The schema defines intent as what the customer wants *as of the last message*.
+
+    Class precedence answers which of two simultaneous asks outranks the other; it cannot answer
+    which of two asks came last. So where precedence has settled on one of the two default
+    classes, a strictly later clause that explicitly asks for something specific supersedes it.
+    Only a clause the customer actually phrased as a request can do that: slot-derived candidates
+    and passing mentions cannot, or a resolved reservation would outrank the question asked three
+    messages after it.
+    """
+    if chosen.intent not in INTENT_ATTRACTORS:
+        return chosen
+    requests = [
+        candidate
+        for candidate in candidates
+        if not candidate.derived
+        and candidate.intent != chosen.intent
+        and candidate.strength is Strength.STRONG
+        and not PRECONDITION_RE.search(candidate.clause.text)
+        and _is_explicit_request(conversation, candidate.clause)
+    ]
+    if not requests:
+        return chosen
+    latest = max(requests, key=_at)
+    # A later *message* is a later turn of the conversation. Clause order inside one dictated
+    # message is not reliable enough to carry the same weight: "overcharge hua hai, refund
+    # chahiye" states a grievance and the redress it wants in one breath, and reading the second
+    # half as superseding the first would lose the grievance.
+    if latest.clause.position <= chosen.clause.position:
+        return chosen
+    # A still-later clause of the chosen class means the customer came back to it.
+    if any(candidate.intent == chosen.intent and _at(candidate) >= _at(latest) for candidate in candidates):
+        return chosen
+    return latest
+
+
+# Escalation reasons in which the customer's grievance is itself the subject of the thread, as
+# opposed to a fault report. A customer blaming us and threatening a review is complaining; a
+# customer reporting failed brakes and asking us to collect the car is asking for a pickup, and
+# the escalation is ours to act on rather than the thing they want.
+GRIEVANCE_REASONS = frozenset({"angry", "legal_threat"})
+
+
+def _rank(candidate: IntentCandidate, *, grievance: bool) -> float:
+    """Class precedence, with one domain adjustment while the customer is aggrieved.
+
+    An aggrieved customer who also asks us to collect the car is demanding a remedy for the
+    grievance, not raising a separate transport request, so the grievance outranks the service
+    and pickup classes there. An explicit cancellation or move still outranks it, and a later
+    explicit request can still supersede it through _operative.
+    """
+    if grievance and candidate.intent == "complaint":
+        return INTENT_PRECEDENCE.index("pickup_drop") - 0.5
+    return INTENT_PRECEDENCE.index(candidate.intent)
 
 
 def resolve_intent(
-    conversation: Conversation, slot: SlotState, escalation: Escalation
+    conversation: Conversation,
+    slot: SlotState,
+    escalation: Escalation,
+    escalation_clause: Clause | None = None,
 ) -> tuple[str, Clause | None, frozenset[str]]:
     """The thread's active request, preferring an explicit action over a passing mention."""
-    if escalation.escalate:
-        # An escalation is itself dealership business, whatever else the thread mentions.
-        candidates = _intent_candidates(conversation, slot)
-        action = [
-            c for c in candidates if c.intent in ("cancel", "reschedule") and c.strength is Strength.STRONG
-        ]
-        if action:
-            return action[-1].intent, action[-1].clause, frozenset()
-        return "complaint", None, frozenset()
     if (
-        slot.consent is not ConsentState.CUSTOMER_ACCEPTED
+        not escalation.escalate
+        and slot.consent is not ConsentState.CUSTOMER_ACCEPTED
         and not on_topic(conversation)
         and not _any(conversation, SELF_DROP_RE)
     ):
@@ -710,6 +1046,19 @@ def resolve_intent(
     candidates = _intent_candidates(conversation, slot)
     candidates = _drop_retracted_pickup(conversation, candidates)
     candidates = _drop_withdrawn_cancellation(conversation, candidates)
+    if escalation.escalate and not any(c.intent == "complaint" for c in candidates):
+        # An escalation is dealership business and must always be answerable as an intent, but it
+        # is a *candidate*, not the answer: escalation has its own field, and the schema asks here
+        # for the one thing the customer wants. Forcing complaint discarded the real request on
+        # the majority of escalated threads, and left no clause for the cockpit or the model.
+        # Anchored where the escalation actually is. Anchoring it on the last clause instead
+        # would make the grievance permanently the most recent thing in the thread, and so
+        # unsupersedable by the request the customer closes with.
+        anchor = escalation_clause or next(
+            (c for c in conversation.customer_clauses if c.temporal is Temporal.CURRENT), None
+        )
+        if anchor is not None:
+            candidates.append(IntentCandidate("complaint", anchor, Strength.STRONG))
     if not candidates:
         unhappy = _matching(conversation, FRUSTRATED_RE)
         if unhappy:
@@ -717,19 +1066,114 @@ def resolve_intent(
         return "other", None, frozenset()
     if slot.authorised and slot.consent_source is not None:
         point = (slot.consent_source.position, slot.consent_source.index)
-        candidates = [
-            c for c in candidates if c.intent != "cancel" or (c.clause.position, c.clause.index) >= point
-        ]
+        candidates = [c for c in candidates if c.intent != "cancel" or _at(c) >= point]
     strong = [c for c in candidates if c.strength is Strength.STRONG] or candidates
-    ranked = sorted(strong, key=lambda c: INTENT_PRECEDENCE.index(c.intent))
-    chosen = ranked[0]
+    ranked = sorted(
+        strong,
+        key=lambda c: _rank(c, grievance=escalation.reason in GRIEVANCE_REASONS),
+    )
+    chosen = ranked[0] if slot.authorised else _operative(conversation, strong, ranked[0])
     if chosen.intent == "service_booking" and slot.existing_booking:
+        # Asking us to see the car on a different day, when a booking already exists, is a move
+        # of that booking however the clause is phrased. This reads the resolved slot, so it is
+        # applied after recency rather than before it.
         moved = [c for c in candidates if c.intent == "reschedule"]
         if moved:
             chosen = moved[-1]
+    if chosen.intent == "service_booking":
+        chosen = _moved_appointment(conversation, slot, candidates) or chosen
+    if chosen.intent != "cancel":
+        chosen = _filed_complaint(conversation, chosen, strong) or chosen
     competing = {c.intent for c in strong if INTENT_PRECEDENCE.index(c.intent) <= 4}
-    uncertainty = frozenset({"CONFLICTING_INTENTS"}) if len(competing) > 2 else frozenset()
+    later_request = not slot.authorised and any(
+        candidate.intent != chosen.intent
+        and _at(candidate) > _at(chosen)
+        and _is_explicit_request(conversation, candidate.clause)
+        for candidate in strong
+    )
+    uncertainty = frozenset({"CONFLICTING_INTENTS"}) if len(competing) >= 2 or later_request else frozenset()
     return chosen.intent, chosen.clause, uncertainty
+
+
+def _moved_appointment(
+    conversation: Conversation, slot: SlotState, candidates: list[IntentCandidate]
+) -> IntentCandidate | None:
+    """A customer who states an appointment they hold and then asks for a time is moving it.
+
+    Only a later request that supplies the resolved slot counts, and a request about a different
+    car is a separate booking, not a move.
+    """
+    stated = [
+        clause
+        for clause in conversation.customer_clauses
+        if (match := STATED_BOOKING_RE.search(clause.text)) is not None
+        and not DESIRE_RE.search(match.group(0))  # "slot chahiye tha" wanted one
+        and not PAST_OCCASION_RE.search(clause.text)
+        and not clause.negated(match.start(), match.end())
+        and not clause.injected
+    ]
+    if not stated:
+        return None
+    sources = {source.clause for source in (slot.date_source, slot.window_source) if source is not None}
+    if slot.consent_source is not None:
+        sources.add(slot.consent_source)
+    for candidate in sorted(candidates, key=_at, reverse=True):
+        if candidate.intent != "service_booking" or candidate.clause not in sources:
+            continue
+        earlier = [c for c in stated if (c.position, c.index) < _at(candidate)]
+        requested_cars = _subject_at(conversation, candidate.clause)
+        if any(
+            not requested_cars or not (cars := _subject_at(conversation, c)) or cars & requested_cars
+            for c in earlier
+        ):
+            return replace(candidate, intent="reschedule")
+    return None
+
+
+def _filed_complaint(
+    conversation: Conversation, chosen: IntentCandidate, candidates: list[IntentCandidate]
+) -> IntentCandidate | None:
+    """A request to register a complaint is what the customer wants, unless they ask for something
+    else explicitly afterwards. Earlier service or move vocabulary is the subject of the complaint.
+    """
+    filings = [
+        clause
+        for clause in conversation.customer_clauses
+        if _live_match(clause, COMPLAINT_FILING_RE) is not None and not clause.injected
+    ]
+    if not filings:
+        return None
+    filing = IntentCandidate("complaint", filings[-1], Strength.STRONG)
+    if filing.clause.position < chosen.clause.position:
+        return None
+    # Later clauses of the filing's own message narrate the complaint unless they schedule something.
+    if any(
+        c.intent != "complaint"
+        and not c.derived
+        and _at(c) > _at(filing)
+        and _is_explicit_request(conversation, c.clause)
+        and (
+            c.clause.message_id != filing.clause.message_id
+            or _live_match(c.clause, BOOKING_ACT_RE) is not None
+        )
+        for c in candidates
+    ):
+        return None
+    return filing
+
+
+def _subject_at(conversation: Conversation, clause: Clause) -> set[str]:
+    """The car a clause is about: every car named in its message so far, else in the latest
+    earlier customer message naming one. A model and its plate in one message are one subject."""
+    seen: dict[str, set[str]] = {}
+    for earlier in conversation.customer_clauses:
+        if (earlier.position, earlier.index) > (clause.position, clause.index):
+            break
+        seen.setdefault(earlier.message_id, set()).update(vehicle_mentions(earlier.text))
+    for cars in reversed(seen.values()):
+        if cars:
+            return cars
+    return set()
 
 
 def _drop_retracted_pickup(
@@ -749,6 +1193,21 @@ def _drop_retracted_pickup(
         for candidate in candidates
         if candidate.intent != "pickup_drop" or (candidate.clause.position, candidate.clause.index) > latest
     ]
+
+
+def explicit_booking_in_complaint(conversation: Conversation, slot: SlotState) -> bool:
+    """Escalation and an independently requested appointment can both be recorded."""
+    if not slot.authorised:
+        return False
+    if slot.consent is ConsentState.CUSTOMER_ACCEPTED:
+        return True
+    sources = {source.clause.message_id for source in (slot.date_source, slot.window_source) if source}
+    if slot.consent_source:
+        sources.add(slot.consent_source.message_id)
+    return any(
+        clause.message_id in sources and _live_match(clause, EXPLICIT_BOOKING_RE) is not None
+        for clause in conversation.customer_clauses
+    )
 
 
 def _drop_withdrawn_cancellation(
@@ -903,6 +1362,7 @@ def resolve_sales_lead(conversation: Conversation) -> LeadDecision:
             or THIRD_PARTY_RE.search(clause.text)
             or DEALER_PITCH_RE.search(clause.text)
             or SALES_HISTORY_RE.search(clause.text)
+            or SALES_NON_PURCHASE_RE.search(clause.text)
         ):
             continue
         rejected = SALES_WITHDRAWAL_RE.search(clause.text)

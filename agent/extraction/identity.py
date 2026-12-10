@@ -8,6 +8,7 @@ vehicles a lookup already confirmed, and two records that disagree are a conflic
 import itertools
 import re
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 from agent.contracts import Vehicle
 from agent.extraction.dates import NUMBER_WORDS as _SPELLED_NUMBERS
@@ -90,10 +91,63 @@ VEHICLE_CONTEXT_RE = re.compile(
     r"\bgaadi\b|\bgadi\b|गाडी|गाडी|\bcar\b|\bmy\b|\bmera\b|\bmeri\b|मेरा|मेरी|\bhamari\b|\bvehicle\b"
     r"|\bservic\w*\b|सर्विस|\breg\w*\b|\bnumber\b|\bki\b|\bka\b|\bwali\b|\bwala\b"
 )
+# A stated name, optionally with a surname. The lead-in is case-insensitive ("My name is ...");
+# the name itself must be capitalised, which keeps ordinary words out.
+# After an explicit lead-in the first name may be in any case ("my name is rahul"); a surname is
+# only taken when capitalised, so "rahul please" is not read as a full name.
+_NAME = r"([A-Za-z]{3,16}(?: [A-Z][a-z]{2,15})?)"
+_CAP_NAME = r"([A-Z][a-z]{2,15}(?: [A-Z][a-z]{2,15})?)"
 NAME_RE = re.compile(
-    r"\b([A-Z][a-z]{2,15})\s+here\b|\bthis is ([A-Z][a-z]{2,15})\b|\bmain ([A-Z][a-z]{2,15}) bol\b"
-    r"|\b([A-Z][a-z]{2,15}) bol rah[ia]\b|\bmy name is ([A-Z][a-z]{2,15})\b"
-    r"|\bmera naam ([A-Z][a-z]{2,15})\b"
+    rf"\b{_CAP_NAME}\s+(?i:here)\b|\b(?i:this is|my name is|mera naam) {_NAME}\b"
+    # "I am sure" is not a name; after "I am" only a capitalised word is.
+    rf"|\b(?i:i am|i['’]m) {_CAP_NAME}\b"
+    rf"|\b(?i:main) {_NAME} (?i:bol)\b|\b{_CAP_NAME} (?i:bol rah[ia])\b"
+)
+
+
+# A dealer turn asking who the customer is, and the bare name a customer gives in reply to it
+# ("Swati Patel.", "Ji, Kiran Patel", "It's Arjun Rao"). The reply is only read as a name when it
+# directly answers that question, and then lower case counts too ("deepa iyer.").
+NAME_QUESTION_RE = re.compile(
+    r"\b(?:your|aapka|apka|tumhara)\s+(?:good |full |shubh )?(?:name|naam)\b|आपका\s+(?:शुभ\s+)?नाम"
+    r"|\bname,?\s+please\b|\bnaam bata|\bwhat name\b|\bwhose name\b|\bwho (?:am i speaking|is this)\b",
+    re.IGNORECASE,
+)
+_REPLY_FILLER = (
+    r"(?i:ji|haan|han|yes|yeah|sure|ok|okay|sir|madam|ma'?am|hi|hello|it'?s|its|this is|i am|i['’]m"
+    r"|my name is|mera naam|naam|name is)"
+)
+# The reply has to be the name itself: "Just a sec." is not a name, "Swati Patel." is.
+REPLY_NAME_RE = re.compile(
+    rf"^\W*(?:{_REPLY_FILLER}\W+){{0,3}}([A-Za-z][a-z]{{2,15}}(?: [A-Za-z][a-z]{{2,15}})?)"
+    r"(?=\s*(?:$|[.,!?;:]|\s(?:here|speaking|ji|sir)\b))"
+)
+FULL_NAME_RE = re.compile(r"[A-Z][a-z]{2,15} [A-Z][a-z]{2,15}")
+# The customer says who they are, so an identity claim exists even when we cannot read the name.
+NAME_CLAIM_RE = re.compile(
+    r"\b(?:my name is|my name's|mera naam|meraa naam)\b|मेरा (?:शुभ )?नाम", re.IGNORECASE
+)
+DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
+NOT_A_NAME = frozenset(
+    {
+        *("please", "pls", "thanks", "thank", "sorry", "hello", "hi", "sir", "madam", "yes", "sure", "okay"),
+        *(
+            "book",
+            "service",
+            "today",
+            "tomorrow",
+            "morning",
+            "evening",
+            "afternoon",
+            "the",
+            "my",
+            "our",
+            "car",
+        ),
+        *("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"),
+        *("new", "just", "only", "also", "still", "back", "here", "your", "regular", "customer", "owner"),
+        *("no", "nope", "nahi", "nahin", "not", "rather", "later", "wait", "sec", "second", "minute"),
+    }
 )
 
 
@@ -105,6 +159,9 @@ class IdentityEvidence:
     written_regs: list[str] = field(default_factory=list)
     spoken_regs: list[str] = field(default_factory=list)
     names: list[str] = field(default_factory=list)
+    # The customer made an identity claim we could not read: "मेरा नाम दीपा अय्यर है", or a reply to
+    # "your name?" in another script. It is unresolved, never evidence of a new customer.
+    unparsed_claim: bool = False
     models: list[tuple[str, Strength]] = field(default_factory=list)
     dealer_models: list[str] = field(default_factory=list)
     preferred_models: list[str] = field(default_factory=list)
@@ -196,18 +253,39 @@ def collect_evidence(
     written: list[str] = []
     spoken: list[str] = []
     names: list[str] = []
+    unparsed = False
+    asked_name = False
     for message in conversation.messages:
         if message.id not in customer_ids:
+            asked_name = bool(NAME_QUESTION_RE.search(message.text))
             continue
+        found: list[str] = []
+        reply = REPLY_NAME_RE.match(message.text) if asked_name else None
+        if reply and reply.group(1).split()[0].lower() not in NOT_A_NAME:
+            found.append(reply.group(1))
+        found += [
+            g
+            for m in NAME_RE.finditer(message.text)
+            for g in m.groups()
+            if g and g.split()[0].lower() not in NOT_A_NAME
+        ]
+        first = re.split(r"[.,!?।\n]", message.text.strip(), maxsplit=1)[0]
+        answered_in_other_script = (
+            asked_name and bool(DEVANAGARI_RE.search(first)) and len(first.split()) <= 4
+        )
+        if not found and (NAME_CLAIM_RE.search(message.text) or answered_in_other_script):
+            unparsed = True
+        names += found
+        asked_name = False
         written += [r for r in written_regs(conversation, message.id) if r not in written]
         candidates = spoken_regs(conversation.views[message.id].text)
         spoken += [r for r in candidates if r not in spoken and r not in written]
-        names += [g for m in NAME_RE.finditer(message.text) for g in m.groups() if g]
     return IdentityEvidence(
         phones=phones,
         written_regs=written,
         spoken_regs=spoken,
         names=names,
+        unparsed_claim=unparsed,
         models=model_mentions(conversation),
         dealer_models=_dealer_models(conversation),
         preferred_models=list(
@@ -327,18 +405,64 @@ def _as_vehicle(record: dict) -> Vehicle:
     return Vehicle(model=record.get("model"), reg_number=norm_reg(record.get("reg_number")))
 
 
-def unique_name_match(matches: list[dict], evidence: IdentityEvidence) -> dict | None:
-    """A name is only an identity when exactly one record also matches a car from the thread."""
-    if len(matches) != 1:
-        return None
-    wanted = set(evidence.written_regs + evidence.spoken_regs)
+class IdentityState(StrEnum):
+    """How far the lookups settled who is writing. Only a settled state may reserve inventory."""
+
+    VERIFIED = "verified"  # one canonical customer record
+    UNREGISTERED = "unregistered"  # every lookup answered, and none names an existing customer
+    UNRESOLVED = "unresolved"  # conflicting records, an ambiguous name or an unanswered lookup
+
+    @property
+    def settled(self) -> bool:
+        return self is not IdentityState.UNRESOLVED
+
+
+# The directory caps name matches; a full page may hide further customers of the same name.
+NAME_MATCH_CAP = 5
+
+
+def close_name(record_name: str, name: str) -> bool:
+    """Every word of the stated name is within a typo of some word of the record, in any order."""
+    from difflib import SequenceMatcher
+
+    record = fold(record_name).split()
+    # 0.75 admits one wrong letter in a four-letter word ("Iyar" for "Iyer", "Kahn" for "Khan").
+    return all(any(SequenceMatcher(None, w, r).ratio() >= 0.75 for r in record) for w in fold(name).split())
+
+
+def whole_name_matches(matches: list[dict], name: str) -> list[dict]:
+    """Records carrying the stated name as whole words; the directory itself matches substrings."""
+    wanted = f" {fold(name)} "
+    return [m for m in matches if wanted in f" {fold(str(m.get('name', '')))} "]
+
+
+def name_candidates(matches: list[dict], name: str, evidence: IdentityEvidence) -> list[dict]:
+    """Records the stated name could still belong to once the thread's own vehicles are applied.
+
+    The directory matches substrings, so "Ram" also returns every "Ramesh"; only a whole-word
+    name counts. A registration or model the thread names, which a record does not own, rules
+    that record out: the claimed car belongs to somebody else or to nobody on file.
+    """
+    named = whole_name_matches(matches, name)
+    regs = set(evidence.written_regs + evidence.spoken_regs)
+    if regs:
+        return [m for m in named if any(norm_reg(v["reg_number"]) in regs for v in m.get("vehicles", []))]
     models = set(evidence.model_mentions)
-    vehicles = matches[0].get("vehicles", [])
-    if wanted and not any(norm_reg(v["reg_number"]) in wanted for v in vehicles):
-        return None
-    if not wanted and models and not any(v["model"] in models for v in vehicles):
-        return None
-    return matches[0] if (wanted or models) else None
+    if models:
+        return [m for m in named if any(v["model"] in models for v in m.get("vehicles", []))]
+    return named
+
+
+def resolve_name(matches: list[dict], name: str, evidence: IdentityEvidence) -> tuple[dict | None, bool]:
+    """(record, ambiguous): a unique corroborated record, or whether the name stays open."""
+    candidates = name_candidates(matches, name, evidence)
+    plates = bool(evidence.written_regs or evidence.spoken_regs)
+    corroborated = plates or bool(evidence.model_mentions)
+    # A full page may hide the matching customer; only a plate lookup already answered for them.
+    complete = len(matches) < NAME_MATCH_CAP or plates
+    if len(candidates) == 1 and corroborated and complete:
+        return candidates[0], False
+    return None, bool(candidates) or not complete
 
 
 def vehicle_clause(conversation: Conversation, vehicle: Vehicle) -> Clause | None:

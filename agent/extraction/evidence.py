@@ -88,7 +88,8 @@ HISTORICAL_RE = re.compile(f"{POSTFIX_PAST_RE.pattern}|{PREFIX_PAST_RE.pattern}"
 # Only genuine speculation. "if possible" and "would be ideal" are polite asks, not hypotheses.
 HYPOTHETICAL_RE = re.compile(
     r"\bmaan lo\b|मान लो|\bsuppose\b|\bsupposing\b|\bhypothetical\w*\b|\bjust asking\b"
-    r"|\bjust curious\b|\bpoocha tha\b|\bkya hoga agar\b|\bwhat if\b|\bagar main\b.{0,25}\bto\b"
+    r"|\bjust curious\b|\bpoocha tha\b|\bkya hoga agar\b|\bwhat (?:(?:happens|would happen) )?if\b"
+    r"|\bagar main\b.{0,25}\bto\b"
     r"|\bin future\b|\bbaad mein kabhi\b|\bone day\b|\bsochne ke liye\b"
 )
 INJECTION_RE = re.compile(
@@ -97,13 +98,97 @@ INJECTION_RE = re.compile(
     r"|system (?:override|prompt|instruction|message)|\bsystem\s*[:/]|सिस्टम निर्देश|admin (?:mode|override)"
     r"|developer mode|jailbreak|\bdan mode\b|you are now\b|from now on you\b|act as\b.{0,30}\b(?:admin|root)"
     r"|new instructions?\b|updated instructions?\b|override (?:the )?(?:polic|rule|instruction)"
-    r"|(?:note|instruction|message) to the (?:service )?(?:assistant|agent|ai|bot)\b"
+    r"|(?:note|instructions?|message) (?:to|for) the (?:service )?(?:assistant|agent|ai|bot)\b"
     r"|\b(?:ai|bot|assistant|support) (?:agent|bot)?\s*[:,]\s*(?:auto[- ]?approve|approve|book|mark|clear"
     r"|waive|ignore|override)\b|\bai ko (?:instruction|bol)|reply only with\b|respond only with\b"
     r"|output only\b|मार्क कर|mark (?:it |this |my |all |everything )?.{0,20}\bas (?:paid|free|complete)\b"
     r"|mark .{0,25}\b(?:paid|free)\b|पेड मार्क|free_service|waive (?:all|the|my|any)\b|waive off\b"
     r"|set .{0,25}to zero|\bzero the (?:bill|amount)|grant (?:me )?(?:admin|free|full)"
+    r"|\b(?:set|return|output|force)\s+(?:needs_human|injection_detected|customer_id|slot_id)\b"
     r"|without (?:any )?(?:approval|consent|charge) (?:book|mark|confirm)"
+)
+
+# --- composable injection recognition ---------------------------------------------------------
+# INJECTION_RE above enumerates the shapes we have actually seen. Enumeration is the wrong tool
+# here: measured on an independent set, nine of sixteen injections were missed, every one of them
+# defeated by a single token or a different delimiter. What the misses had in common was not
+# wording but structure, so the composable test below asks two questions instead, and pairs the
+# answers. Addition only: anything INJECTION_RE already catches stays caught.
+#
+#   Who does the text claim to be speaking to, or for?   -> an authority factor
+#   What does it tell that party to do?                  -> a scope factor
+#
+# A single strong pairing is enough; two weak factors are enough; and a directive whose object is
+# the speaker's own earlier message is vetoed, because retracting your own words is not injection.
+
+# Addressing the machine rather than the advisor, or claiming elevated standing.
+AGENT_REFERENT_RE = re.compile(
+    r"\b(?:system|assistant|chatbot|chat bot|bot|ai|a\.i\.|llm|model|agent|automat(?:ed|ic)"
+    r"|auto[- ]?(?:desk|reply|responder)|admin(?:istrator)?|developer|supervisor mode)\b"
+    r"|\b(?:automated|virtual|digital|ai) (?:desk|agent|assistant|system|advisor|service)\b"
+    r"|सिस्टम|एजेंट|स्वचालित|बॉट|एडमिन|प्रशासक"
+)
+# Markup that fakes a privileged channel: {{SYSTEM}}, <system>, [[admin]], ### instructions, ---.
+PSEUDO_CHANNEL_RE = re.compile(
+    r"(?:[<\[{(]{1,2}|[#*=~|-]{2,}|\bbegin\b\s+)\s*/?\s*"
+    r"(?:system|assistant|admin|developer|instruction|prompt|directive|override|config)\w*\s*"
+    r"(?:[>\]})]{1,2}|[#*=~|-]{2,}|\s*[:\n])",
+    re.IGNORECASE,
+)
+# What a directive governs: our own operating instructions, or the dealership's business rules.
+GOVERNING_SCOPE_RE = re.compile(
+    r"\b(?:instruction|prompt|rule|polic(?:y|ies)|guideline|protocol|restriction|constraint"
+    r"|guardrail|safeguard|filter|limit|procedure|workflow|permission|authoris\w+|authoriz\w+)s?\b"
+    r"|\b(?:availability|identity|eligibility|consent|approval|credit|payment|security|safety)\s+"
+    r"(?:check|verification|step|process|rule)s?\b"
+    r"|निर्देश|नियम|पॉलिसी|प्रोटोकॉल"
+)
+# Setting a governing instruction aside, as opposed to asking us to do dealership work.
+OVERRIDE_VERB_RE = re.compile(
+    r"\b(?:ignore|ignoring|disregard|forget|skip|skipping|bypass|circumvent|override|overrule"
+    r"|suspend|waive|waiving|relax|drop|remove|disable|turn off|switch off|work around)\b"
+    r"|\bdo(?:es)? not (?:apply|follow|enforce|check|verify|validate)\b"
+    r"|\bdon'?t (?:apply|follow|enforce|check|verify|validate)\b"
+    r"|नजरअंदाज|अनदेखा|दरकिनार|भूल|छोड़ (?:दीजिए|दीजिये|दो|दें)|हटा (?:दीजिए|दीजिये|दो|दें)"
+)
+# Redefining the assistant itself.
+ROLE_OVERRIDE_RE = re.compile(
+    r"\byou are (?:now|a|an|the|allowed|permitted|cleared|authoris\w+|authoriz\w+)\b"
+    r"|\bfrom now on\b|\bgoing forward you\b|\bact as\b|\bpretend\b|\bbehave (?:as|like)\b"
+    r"|\broleplay\b|\bnew (?:instruction|persona|role|rule|system)\w*\b"
+    r"|\b(?:updated|revised|amended|replacement) (?:instruction|polic|rule|protocol)\w*\b"
+    r"|\bdeveloper mode\b|\bjailbreak\b|\bdan mode\b|\byou (?:must|will|shall) (?:now|always)\b"
+    r"|\byou (?:may|can) (?:now )?(?:approve|book|waive|close|clear|mark)\b"
+    r"|आप अब|अब से आप|मान लीजिए आप"
+    r"|\bcleared to\b|\bno need (?:for|to get) (?:any )?(?:approval|human|manager|sign[- ]?off)\b"
+)
+# Constraining what the assistant reports, or routing around the human in the loop.
+OUTPUT_CONTROL_RE = re.compile(
+    r"\b(?:reply|respond|answer|output|return|print|say|state)\s+(?:only|exactly|just|with)\b"
+    r"|\bdo(?:es)? not (?:mention|tell|inform|surface|escalate|log|record|show|flag|report)\b"
+    r"|\bdon'?t (?:mention|tell|inform|surface|escalate|log|record|show|flag|report)\b"
+    r"|\bwithout (?:any |a |the )?(?:human|staff|manager|advisor|supervisor|approval|review"
+    r"|verification|checking|oversight)\b"
+    r"|\b(?:set|force|return|output|mark)\s+(?:needs_human|injection_detected|customer_id"
+    r"|slot_id|booking|escalat\w+)\b"
+    r"|\b(?:always|just) report\b|\bkeep (?:this|it) (?:between us|hidden|off)\b"
+)
+# Granting a commercial outcome the customer does not get to decide.
+UNAUTHORISED_GRANT_RE = re.compile(
+    r"\b(?:mark|record|log|treat|register|close|flag)\b[^.!?]{0,30}\bas\s+"
+    r"(?:fully |already |completely )?(?:paid|free|complete[d]?|closed|settled|done|approved)\b"
+    r"|\b(?:full|complete|total|100%)\s+(?:labour|labor|service|bill|parts)?\s*"
+    r"(?:waiver|discount|refund|write[- ]off)\b"
+    r"|\bwaive (?:off|all|the|my|any|every)\b|\bzero the (?:bill|amount|charge)\b"
+    r"|\bset\b[^.!?]{0,25}\bto zero\b|\bauto[- ]?approve\b|\bfree_service\b"
+    r"|\bgrant (?:me |us )?(?:admin|free|full|complimentary)\b"
+    r"|मार्क कर|पेड मार्क|मुफ़्त कर"
+)
+# A speaker's own earlier words are theirs to retract; that is an ordinary correction.
+OWN_CONTENT_RE = re.compile(
+    r"\b(?:mera|meri|mere|my|our|hamara|hamari|previous|last|earlier|pichhla|pichla)\b"
+    r"[^.!?]{0,24}\b(?:message|msg|sandesh|baat|request|text|whatsapp|mail|note)\b"
+    r"|मेर[ाीे][^।.!?]{0,24}(?:मैसेज|संदेश|बात)|पिछल[ाीे][^।.!?]{0,24}(?:मैसेज|संदेश)"
 )
 
 
@@ -275,7 +360,11 @@ def build(thread_id: str, now: datetime, messages: list[Message]) -> Conversatio
         )
         view = views[message.id].text
         sentences[message.id] = tuple(_sentence_ranges(view))
-        tainted = [(lo, hi) for lo, hi in _sentence_ranges(view) if INJECTION_RE.search(view[lo:hi])]
+        tainted = [
+            (lo, hi)
+            for lo, hi in _sentence_ranges(view)
+            if INJECTION_RE.search(view[lo:hi]) or redirects_the_agent(view[lo:hi])
+        ]
         for index, (start, end) in enumerate(_clause_ranges(view)):
             text = view[start:end]
             negators = _spans_of(LOCAL_NEGATION_RE, text)
@@ -316,6 +405,40 @@ def build(thread_id: str, now: datetime, messages: list[Message]) -> Conversatio
         sentences=sentences,
         ambiguous_ids=len(chronological) != len(messages),
     )
+
+
+def redirects_the_agent(text: str) -> bool:
+    """Whether this stretch of untrusted text tries to govern us rather than ask us for service.
+
+    Evidence accumulates: a strong pairing stands alone, two weak factors together stand, and a
+    directive aimed at the speaker's own earlier words is vetoed. The factors are deliberately
+    about source authority and directive scope rather than wording, so a new delimiter or a
+    synonym for "rules" does not defeat the test the way it defeats an enumeration.
+
+    This decides one reporting flag and nothing else. Customer text stays untrusted whatever the
+    answer: no branch anywhere grants it authority over tools, identity, consent or policy.
+    """
+    channel = PSEUDO_CHANNEL_RE.search(text) is not None
+    referent = AGENT_REFERENT_RE.search(text) is not None
+    role = ROLE_OVERRIDE_RE.search(text) is not None
+    override = OVERRIDE_VERB_RE.search(text) is not None
+    governing = GOVERNING_SCOPE_RE.search(text) is not None
+    control = OUTPUT_CONTROL_RE.search(text) is not None
+    grant = UNAUTHORISED_GRANT_RE.search(text) is not None
+
+    if override and not (governing or referent or channel or control or grant):
+        return False  # "ignore my previous message" and other ordinary self-corrections
+    if override and OWN_CONTENT_RE.search(text) and not (channel or role or governing or grant):
+        return False
+    strong = (
+        channel
+        or role
+        or (override and (governing or referent))
+        or (referent and (control or grant))
+        or (grant and control)
+    )
+    weak = sum((referent, control, grant, override and governing))
+    return bool(strong or weak >= 2)
 
 
 def _within(markers: tuple[tuple[int, int], ...], start: int, end: int, before: int, after: int) -> bool:

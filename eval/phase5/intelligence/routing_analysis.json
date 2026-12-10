@@ -1,0 +1,226 @@
+{
+  "candidate_b_no_fault_rules_primary": {
+    "intent": {
+      "intent_wrong": 78,
+      "intent_wrong_and_intent_routed": 15,
+      "intent_wrong_and_intent_unrouted": 63,
+      "total_threads": 200
+    },
+    "questions_by_field": {
+      "escalation": 16,
+      "intent": 26,
+      "issue_category": 10,
+      "mood": 16,
+      "sales_lead": 2
+    }
+  },
+  "candidate_c_subset_replay": {
+    "by_field": {
+      "escalation": {
+        "beneficial_model_changes": 0,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 0,
+        "net_semantic_change": 0,
+        "rules_correct": 36,
+        "rules_correct_and_no_call": 15,
+        "rules_incorrect": 0,
+        "rules_incorrect_and_correct_proposal_rejected": 0,
+        "rules_incorrect_and_not_routed_for_field": 0,
+        "rules_incorrect_and_raw_correct": 0,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      },
+      "intent": {
+        "beneficial_model_changes": 2,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 1,
+        "incorrect_proposals_withheld": 1,
+        "net_semantic_change": 2,
+        "rules_correct": 18,
+        "rules_correct_and_no_call": 8,
+        "rules_incorrect": 18,
+        "rules_incorrect_and_correct_proposal_rejected": 5,
+        "rules_incorrect_and_not_routed_for_field": 9,
+        "rules_incorrect_and_raw_correct": 8,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      },
+      "issue_category": {
+        "beneficial_model_changes": 0,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 0,
+        "net_semantic_change": 0,
+        "rules_correct": 27,
+        "rules_correct_and_no_call": 10,
+        "rules_incorrect": 9,
+        "rules_incorrect_and_correct_proposal_rejected": 0,
+        "rules_incorrect_and_not_routed_for_field": 9,
+        "rules_incorrect_and_raw_correct": 3,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      },
+      "mood": {
+        "beneficial_model_changes": 0,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 2,
+        "net_semantic_change": 0,
+        "rules_correct": 27,
+        "rules_correct_and_no_call": 11,
+        "rules_incorrect": 9,
+        "rules_incorrect_and_correct_proposal_rejected": 1,
+        "rules_incorrect_and_not_routed_for_field": 8,
+        "rules_incorrect_and_raw_correct": 4,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      },
+      "sales_lead": {
+        "beneficial_model_changes": 0,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 0,
+        "net_semantic_change": 0,
+        "rules_correct": 35,
+        "rules_correct_and_no_call": 15,
+        "rules_incorrect": 1,
+        "rules_incorrect_and_correct_proposal_rejected": 0,
+        "rules_incorrect_and_not_routed_for_field": 1,
+        "rules_incorrect_and_raw_correct": 1,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      },
+      "urgency": {
+        "beneficial_model_changes": 0,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 0,
+        "net_semantic_change": 0,
+        "rules_correct": 28,
+        "rules_correct_and_no_call": 12,
+        "rules_incorrect": 8,
+        "rules_incorrect_and_correct_proposal_rejected": 0,
+        "rules_incorrect_and_not_routed_for_field": 8,
+        "rules_incorrect_and_raw_correct": 1,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      }
+    },
+    "totals": {
+      "attempts": 21,
+      "attempts_with_missing_usage": 0,
+      "attempts_with_status_detail": 21,
+      "grounded_changes": 3,
+      "partial_proposals": 3,
+      "provider_http_error_attempts": 0,
+      "rate_limit_attempts": 0,
+      "threads": 36,
+      "threads_dispatched": 21,
+      "threads_fell_back_after_dispatch": 0,
+      "threads_with_tool_unavailability": 0,
+      "threads_with_valid_proposal": 21,
+      "timeout_attempts": 0,
+      "unsupported_proposal_fields": 22
+    }
+  },
+  "meaning": "A raw proposal is correct when it matches the exposed label. Tool failures are tracked using service trace notes. Replay coverage and live coverage are separate. An exact label match may still be ambiguous.",
+  "prior_targeted_hybrid_live_subset": {
+    "by_field": {
+      "escalation": {
+        "beneficial_model_changes": 0,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 0,
+        "net_semantic_change": 0,
+        "rules_correct": 36,
+        "rules_correct_and_no_call": 17,
+        "rules_incorrect": 0,
+        "rules_incorrect_and_correct_proposal_rejected": 0,
+        "rules_incorrect_and_not_routed_for_field": 0,
+        "rules_incorrect_and_raw_correct": 0,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      },
+      "intent": {
+        "beneficial_model_changes": 2,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 1,
+        "net_semantic_change": 2,
+        "rules_correct": 18,
+        "rules_correct_and_no_call": 10,
+        "rules_incorrect": 18,
+        "rules_incorrect_and_correct_proposal_rejected": 3,
+        "rules_incorrect_and_not_routed_for_field": 11,
+        "rules_incorrect_and_raw_correct": 7,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      },
+      "issue_category": {
+        "beneficial_model_changes": 0,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 0,
+        "net_semantic_change": 0,
+        "rules_correct": 27,
+        "rules_correct_and_no_call": 12,
+        "rules_incorrect": 9,
+        "rules_incorrect_and_correct_proposal_rejected": 0,
+        "rules_incorrect_and_not_routed_for_field": 9,
+        "rules_incorrect_and_raw_correct": 1,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      },
+      "mood": {
+        "beneficial_model_changes": 0,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 1,
+        "net_semantic_change": 0,
+        "rules_correct": 27,
+        "rules_correct_and_no_call": 13,
+        "rules_incorrect": 9,
+        "rules_incorrect_and_correct_proposal_rejected": 1,
+        "rules_incorrect_and_not_routed_for_field": 8,
+        "rules_incorrect_and_raw_correct": 5,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      },
+      "sales_lead": {
+        "beneficial_model_changes": 0,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 0,
+        "net_semantic_change": 0,
+        "rules_correct": 35,
+        "rules_correct_and_no_call": 17,
+        "rules_incorrect": 1,
+        "rules_incorrect_and_correct_proposal_rejected": 0,
+        "rules_incorrect_and_not_routed_for_field": 1,
+        "rules_incorrect_and_raw_correct": 1,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      },
+      "urgency": {
+        "beneficial_model_changes": 0,
+        "harmful_model_changes": 0,
+        "incorrect_proposals_applied": 0,
+        "incorrect_proposals_withheld": 0,
+        "net_semantic_change": 0,
+        "rules_correct": 28,
+        "rules_correct_and_no_call": 14,
+        "rules_incorrect": 8,
+        "rules_incorrect_and_correct_proposal_rejected": 0,
+        "rules_incorrect_and_not_routed_for_field": 8,
+        "rules_incorrect_and_raw_correct": 1,
+        "rules_incorrect_and_routed_but_no_proposal": 0
+      }
+    },
+    "totals": {
+      "attempts": 19,
+      "attempts_with_missing_usage": 0,
+      "attempts_with_status_detail": 19,
+      "grounded_changes": 2,
+      "partial_proposals": 1,
+      "provider_http_error_attempts": 0,
+      "rate_limit_attempts": 0,
+      "threads": 36,
+      "threads_dispatched": 19,
+      "threads_fell_back_after_dispatch": 0,
+      "threads_with_tool_unavailability": 0,
+      "threads_with_valid_proposal": 19,
+      "timeout_attempts": 0,
+      "unsupported_proposal_fields": 20
+    }
+  }
+}

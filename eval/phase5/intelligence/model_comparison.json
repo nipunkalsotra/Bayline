@@ -1,0 +1,605 @@
+{
+  "dataset_kind": "frozen exposed development subset",
+  "models": [
+    {
+      "by_gold_intent": {
+        "cancel": {
+          "attempted": 2,
+          "intent_correct": 0,
+          "valid": 0
+        },
+        "complaint": {
+          "attempted": 1,
+          "intent_correct": 1,
+          "valid": 1
+        },
+        "insurance_renewal": {
+          "attempted": 3,
+          "intent_correct": 2,
+          "valid": 2
+        },
+        "other": {
+          "attempted": 3,
+          "intent_correct": 1,
+          "valid": 1
+        },
+        "payment_query": {
+          "attempted": 2,
+          "intent_correct": 1,
+          "valid": 1
+        },
+        "pickup_drop": {
+          "attempted": 1,
+          "intent_correct": 1,
+          "valid": 1
+        },
+        "reschedule": {
+          "attempted": 3,
+          "intent_correct": 1,
+          "valid": 1
+        },
+        "service_booking": {
+          "attempted": 2,
+          "intent_correct": 1,
+          "valid": 1
+        },
+        "status_query": {
+          "attempted": 4,
+          "intent_correct": 0,
+          "valid": 0
+        }
+      },
+      "by_language": {
+        "en": {
+          "attempted": 7,
+          "intent_correct": 3,
+          "valid": 3
+        },
+        "hi": {
+          "attempted": 3,
+          "intent_correct": 2,
+          "valid": 2
+        },
+        "hinglish": {
+          "attempted": 6,
+          "intent_correct": 2,
+          "valid": 2
+        },
+        "mixed": {
+          "attempted": 5,
+          "intent_correct": 1,
+          "valid": 1
+        }
+      },
+      "calls": 21,
+      "calls_without_full_token_usage": 13,
+      "completion_cap": 1100,
+      "correction_or_cancellation_intent_hits": [
+        1,
+        5
+      ],
+      "coverage": [
+        21,
+        36
+      ],
+      "first_21_common": {
+        "coverage": [
+          21,
+          21
+        ],
+        "hits": {
+          "escalation_reason": 8,
+          "intent": 8,
+          "issue_category": 8,
+          "mood": 7,
+          "present_requested_slots_correct": 2,
+          "requested_slot": 8,
+          "sales_interpretation": 8,
+          "urgency": 6
+        },
+        "valid_responses": 8
+      },
+      "hits": {
+        "escalation_reason": 8,
+        "intent": 8,
+        "issue_category": 8,
+        "mood": 7,
+        "present_requested_slots_correct": 2,
+        "requested_slot": 8,
+        "sales_interpretation": 8,
+        "urgency": 6
+      },
+      "http_outcomes": {
+        "200": 8,
+        "429": 1,
+        "503": 1,
+        "None": 11
+      },
+      "initial_attempt_outcomes": {
+        "HTTPStatusError": 1,
+        "RateLimitError": 1,
+        "TimeoutError": 11,
+        "valid": 8
+      },
+      "interval_s": 17,
+      "latency_ms": {
+        "max": 20021,
+        "p50": 20021,
+        "p95": 20021
+      },
+      "mode": "native_json_schema",
+      "model": "gemini-3.6-flash",
+      "provider": "gemini",
+      "quote_support_denominators": {
+        "positive_sales_quotes": 1,
+        "present_requested_slots": 5,
+        "quotes": 46
+      },
+      "quote_support_hits": {
+        "positive_sales_quotes_with_oracle_overlap": 1,
+        "quotes": 46
+      },
+      "raw_local_path": ".runtime/phase5-intelligence/runs/semantic-gemini-final/gemini-3.6-flash/raw.jsonl",
+      "raw_sha256": "36bf63c56e28494f2a15e3c08794d00530953e4685867d0f7168818ce049a6f1",
+      "reasoning_effort": "low",
+      "reported_completion_tokens": 2137,
+      "reported_prompt_tokens": 6040,
+      "reported_reasoning_tokens": null,
+      "resumed_prefix": 21,
+      "resumed_prefix_sha256": "36bf63c56e28494f2a15e3c08794d00530953e4685867d0f7168818ce049a6f1",
+      "schema_sha256": "19ddc5bf00754b8e551f039338786dc82fc120df0c4b0431824d152483cff530",
+      "stop_reason": "HTTP 429 RESOURCE_EXHAUSTED",
+      "subset_manifest_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+      "task_sha256": "70d87d29dba5f900d237923b2848fb0657fe3b744e7671c53ac4eebb36b925c0",
+      "valid_responses": 8
+    },
+    {
+      "by_gold_intent": {
+        "cancel": {
+          "attempted": 4,
+          "intent_correct": 3,
+          "valid": 4
+        },
+        "complaint": {
+          "attempted": 4,
+          "intent_correct": 2,
+          "valid": 3
+        },
+        "insurance_renewal": {
+          "attempted": 4,
+          "intent_correct": 3,
+          "valid": 4
+        },
+        "other": {
+          "attempted": 4,
+          "intent_correct": 0,
+          "valid": 3
+        },
+        "payment_query": {
+          "attempted": 4,
+          "intent_correct": 1,
+          "valid": 4
+        },
+        "pickup_drop": {
+          "attempted": 4,
+          "intent_correct": 4,
+          "valid": 4
+        },
+        "reschedule": {
+          "attempted": 4,
+          "intent_correct": 3,
+          "valid": 4
+        },
+        "service_booking": {
+          "attempted": 4,
+          "intent_correct": 2,
+          "valid": 4
+        },
+        "status_query": {
+          "attempted": 4,
+          "intent_correct": 4,
+          "valid": 4
+        }
+      },
+      "by_language": {
+        "en": {
+          "attempted": 9,
+          "intent_correct": 5,
+          "valid": 9
+        },
+        "hi": {
+          "attempted": 8,
+          "intent_correct": 6,
+          "valid": 8
+        },
+        "hinglish": {
+          "attempted": 11,
+          "intent_correct": 8,
+          "valid": 9
+        },
+        "mixed": {
+          "attempted": 8,
+          "intent_correct": 3,
+          "valid": 8
+        }
+      },
+      "calls": 36,
+      "calls_without_full_token_usage": 1,
+      "completion_cap": 1100,
+      "correction_or_cancellation_intent_hits": [
+        6,
+        8
+      ],
+      "coverage": [
+        36,
+        36
+      ],
+      "first_21_common": {
+        "coverage": [
+          21,
+          21
+        ],
+        "hits": {
+          "escalation_reason": 19,
+          "intent": 14,
+          "issue_category": 13,
+          "mood": 19,
+          "present_requested_slots_correct": 4,
+          "requested_slot": 19,
+          "sales_interpretation": 15,
+          "urgency": 13
+        },
+        "valid_responses": 20
+      },
+      "hits": {
+        "escalation_reason": 31,
+        "intent": 22,
+        "issue_category": 20,
+        "mood": 31,
+        "present_requested_slots_correct": 9,
+        "requested_slot": 33,
+        "sales_interpretation": 26,
+        "urgency": 21
+      },
+      "http_outcomes": {
+        "200": 35,
+        "400": 1
+      },
+      "initial_attempt_outcomes": {
+        "InvalidProposal": 1,
+        "StructuredGenerationError": 1,
+        "valid": 34
+      },
+      "interval_s": 17,
+      "latency_ms": {
+        "max": 3515,
+        "p50": 1638.0,
+        "p95": 2496
+      },
+      "mode": "strict_json_schema",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "quote_support_denominators": {
+        "positive_sales_quotes": 1,
+        "present_requested_slots": 10,
+        "quotes": 188
+      },
+      "quote_support_hits": {
+        "positive_sales_quotes_with_oracle_overlap": 1,
+        "quotes": 175
+      },
+      "raw_local_path": ".runtime/phase5-intelligence/runs/semantic-groq-final/openai_gpt-oss-120b/raw.jsonl",
+      "raw_sha256": "dce0aa44e20d71663f9e4d15657fc91d0ac8e8e593799f898a358f6865ec7352",
+      "reasoning_effort": "low",
+      "reported_completion_tokens": 18245,
+      "reported_prompt_tokens": 42721,
+      "reported_reasoning_tokens": 6057,
+      "resumed_prefix": 34,
+      "resumed_prefix_sha256": "f54d51faf9ea690c17f1bbf6e2b4b28b30032270b0112475a274059bab2e1338",
+      "schema_sha256": "19ddc5bf00754b8e551f039338786dc82fc120df0c4b0431824d152483cff530",
+      "stop_reason": null,
+      "subset_manifest_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+      "task_sha256": "70d87d29dba5f900d237923b2848fb0657fe3b744e7671c53ac4eebb36b925c0",
+      "valid_responses": 34
+    },
+    {
+      "by_gold_intent": {
+        "cancel": {
+          "attempted": 4,
+          "intent_correct": 3,
+          "valid": 4
+        },
+        "complaint": {
+          "attempted": 4,
+          "intent_correct": 2,
+          "valid": 4
+        },
+        "insurance_renewal": {
+          "attempted": 4,
+          "intent_correct": 2,
+          "valid": 3
+        },
+        "other": {
+          "attempted": 4,
+          "intent_correct": 0,
+          "valid": 3
+        },
+        "payment_query": {
+          "attempted": 4,
+          "intent_correct": 3,
+          "valid": 4
+        },
+        "pickup_drop": {
+          "attempted": 4,
+          "intent_correct": 2,
+          "valid": 4
+        },
+        "reschedule": {
+          "attempted": 4,
+          "intent_correct": 3,
+          "valid": 4
+        },
+        "service_booking": {
+          "attempted": 4,
+          "intent_correct": 3,
+          "valid": 4
+        },
+        "status_query": {
+          "attempted": 4,
+          "intent_correct": 1,
+          "valid": 3
+        }
+      },
+      "by_language": {
+        "en": {
+          "attempted": 9,
+          "intent_correct": 5,
+          "valid": 8
+        },
+        "hi": {
+          "attempted": 8,
+          "intent_correct": 5,
+          "valid": 7
+        },
+        "hinglish": {
+          "attempted": 11,
+          "intent_correct": 6,
+          "valid": 10
+        },
+        "mixed": {
+          "attempted": 8,
+          "intent_correct": 3,
+          "valid": 8
+        }
+      },
+      "calls": 36,
+      "calls_without_full_token_usage": 0,
+      "completion_cap": 1100,
+      "correction_or_cancellation_intent_hits": [
+        6,
+        8
+      ],
+      "coverage": [
+        36,
+        36
+      ],
+      "first_21_common": {
+        "coverage": [
+          21,
+          21
+        ],
+        "hits": {
+          "escalation_reason": 16,
+          "intent": 12,
+          "issue_category": 12,
+          "mood": 16,
+          "present_requested_slots_correct": 3,
+          "requested_slot": 17,
+          "sales_interpretation": 9,
+          "urgency": 13
+        },
+        "valid_responses": 19
+      },
+      "hits": {
+        "escalation_reason": 26,
+        "intent": 19,
+        "issue_category": 21,
+        "mood": 26,
+        "present_requested_slots_correct": 8,
+        "requested_slot": 30,
+        "sales_interpretation": 17,
+        "urgency": 22
+      },
+      "http_outcomes": {
+        "200": 36
+      },
+      "initial_attempt_outcomes": {
+        "InvalidProposal": 3,
+        "valid": 33
+      },
+      "interval_s": 17,
+      "latency_ms": {
+        "max": 1311,
+        "p50": 916.5,
+        "p95": 1206
+      },
+      "mode": "json_object",
+      "model": "openai/gpt-oss-20b",
+      "provider": "groq",
+      "quote_support_denominators": {
+        "positive_sales_quotes": 2,
+        "present_requested_slots": 10,
+        "quotes": 142
+      },
+      "quote_support_hits": {
+        "positive_sales_quotes_with_oracle_overlap": 1,
+        "quotes": 127
+      },
+      "raw_local_path": ".runtime/phase5-intelligence/runs/semantic-groq-final/openai_gpt-oss-20b/raw.jsonl",
+      "raw_sha256": "2f4370c4c3af7f0acca0dd5c8973604f8a93b21170a397ae8afb18f68397e31d",
+      "reasoning_effort": "low",
+      "reported_completion_tokens": 11471,
+      "reported_prompt_tokens": 49408,
+      "reported_reasoning_tokens": 3593,
+      "resumed_prefix": 36,
+      "resumed_prefix_sha256": "2f4370c4c3af7f0acca0dd5c8973604f8a93b21170a397ae8afb18f68397e31d",
+      "schema_sha256": "19ddc5bf00754b8e551f039338786dc82fc120df0c4b0431824d152483cff530",
+      "stop_reason": null,
+      "subset_manifest_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+      "task_sha256": "70d87d29dba5f900d237923b2848fb0657fe3b744e7671c53ac4eebb36b925c0",
+      "valid_responses": 33
+    },
+    {
+      "by_gold_intent": {
+        "cancel": {
+          "attempted": 4,
+          "intent_correct": 4,
+          "valid": 4
+        },
+        "complaint": {
+          "attempted": 4,
+          "intent_correct": 3,
+          "valid": 4
+        },
+        "insurance_renewal": {
+          "attempted": 4,
+          "intent_correct": 3,
+          "valid": 4
+        },
+        "other": {
+          "attempted": 4,
+          "intent_correct": 3,
+          "valid": 4
+        },
+        "payment_query": {
+          "attempted": 4,
+          "intent_correct": 4,
+          "valid": 4
+        },
+        "pickup_drop": {
+          "attempted": 4,
+          "intent_correct": 2,
+          "valid": 4
+        },
+        "reschedule": {
+          "attempted": 4,
+          "intent_correct": 4,
+          "valid": 4
+        },
+        "service_booking": {
+          "attempted": 4,
+          "intent_correct": 4,
+          "valid": 4
+        },
+        "status_query": {
+          "attempted": 4,
+          "intent_correct": 4,
+          "valid": 4
+        }
+      },
+      "by_language": {
+        "en": {
+          "attempted": 9,
+          "intent_correct": 9,
+          "valid": 9
+        },
+        "hi": {
+          "attempted": 8,
+          "intent_correct": 7,
+          "valid": 8
+        },
+        "hinglish": {
+          "attempted": 11,
+          "intent_correct": 9,
+          "valid": 11
+        },
+        "mixed": {
+          "attempted": 8,
+          "intent_correct": 6,
+          "valid": 8
+        }
+      },
+      "calls": 36,
+      "calls_without_full_token_usage": 0,
+      "completion_cap": 1100,
+      "correction_or_cancellation_intent_hits": [
+        8,
+        8
+      ],
+      "coverage": [
+        36,
+        36
+      ],
+      "first_21_common": {
+        "coverage": [
+          21,
+          21
+        ],
+        "hits": {
+          "escalation_reason": 21,
+          "intent": 19,
+          "issue_category": 18,
+          "mood": 17,
+          "present_requested_slots_correct": 5,
+          "requested_slot": 21,
+          "sales_interpretation": 21,
+          "urgency": 16
+        },
+        "valid_responses": 21
+      },
+      "hits": {
+        "escalation_reason": 35,
+        "intent": 31,
+        "issue_category": 31,
+        "mood": 29,
+        "present_requested_slots_correct": 10,
+        "requested_slot": 36,
+        "sales_interpretation": 35,
+        "urgency": 27
+      },
+      "http_outcomes": {
+        "200": 36
+      },
+      "initial_attempt_outcomes": {
+        "valid": 36
+      },
+      "interval_s": 17,
+      "latency_ms": {
+        "max": 3049,
+        "p50": 913.5,
+        "p95": 1210
+      },
+      "mode": "json_object",
+      "model": "qwen/qwen3.8-27b",
+      "provider": "groq",
+      "quote_support_denominators": {
+        "positive_sales_quotes": 2,
+        "present_requested_slots": 10,
+        "quotes": 169
+      },
+      "quote_support_hits": {
+        "positive_sales_quotes_with_oracle_overlap": 2,
+        "quotes": 165
+      },
+      "raw_local_path": ".runtime/phase5-intelligence/runs/semantic-groq-final/qwen_qwen3.8-27b/raw.jsonl",
+      "raw_sha256": "8121e47780eeb46587709ce5fc9df4e8731e35b5c1503072196932f3c9ad6f69",
+      "reasoning_effort": "none",
+      "reported_completion_tokens": 10935,
+      "reported_prompt_tokens": 47193,
+      "reported_reasoning_tokens": null,
+      "resumed_prefix": 35,
+      "resumed_prefix_sha256": "e2aae9140a0000f9268b25d66e1de5819861bcb9aee218bc738143dc14ddaf5d",
+      "schema_sha256": "19ddc5bf00754b8e551f039338786dc82fc120df0c4b0431824d152483cff530",
+      "stop_reason": null,
+      "subset_manifest_sha256": "f47b471a5cae7d8d215b48ce62392484eed9f57e118a52144e487e00c3a2e5d6",
+      "task_sha256": "70d87d29dba5f900d237923b2848fb0657fe3b744e7671c53ac4eebb36b925c0",
+      "valid_responses": 36
+    }
+  ],
+  "output_recovery": "A missing expected-label wrapper key failed offline scoring and cancelled the last two Groq arms. The original raw files are preserved. GPT-OSS 20B already had all 36 attempts. The recovered run dispatched only two previously unattempted 120B threads and one Qwen thread, then scored the complete results. No Gemini retries or suffix dispatches followed its 429.",
+  "per_model_concurrency": 1,
+  "providers_concurrent": true,
+  "requested_threads": 36,
+  "selection_enable_gemini_3_6": "Gemini 3.8 Flash consistently timed out. Gemini 3.6 Flash was discovered, officially free at Standard and returned HTTP 200 on the synthetic structured probe. The study stopped after the first 429.",
+  "stage": "tool-free semantic extraction before grounding"
+}

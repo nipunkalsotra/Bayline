@@ -14,11 +14,13 @@ from agent.extraction import evidence as ev
 from agent.extraction import fields as rules
 from agent.extraction import identity as ident
 from agent.extraction.conversation import ConsentState, SlotState, resolve_slot
-from agent.extraction.evidence import Conversation, Evidence, Strength
-from agent.llm import Grounded, ModelAdapter, ModelUsage
+from agent.extraction.evidence import Clause, Conversation, Evidence, Strength, Temporal
+from agent.llm import Grounded, ModelAdapter, ModelAttempt, ModelUsage
 from agent.policy import (
+    IDENTITY_HOLD,
     Uncertainty,
     assess,
+    booking_reason,
     plan_booking,
     should_abstain,
     ticket_summary,
@@ -50,6 +52,7 @@ class RunTrace:
     thread_id: str
     tools: ToolTrace = field(default_factory=ToolTrace)
     model_failures: list[str] = field(default_factory=list)
+    model_attempts: list[ModelAttempt] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     elapsed_ms: int = 0
     stages_ms: dict[str, int] = field(default_factory=dict)
@@ -58,6 +61,8 @@ class RunTrace:
     confirmed_slot: Slot | None = None
     checked_slot_id: str | None = None
     customer_name: str | None = None
+    identity: ident.IdentityState | None = None
+    booking_reason: str | None = None
     uncertainty: frozenset[str] = frozenset()
     model_questions: frozenset[str] = frozenset()
     model_accepted: tuple[str, ...] = ()
@@ -95,11 +100,24 @@ async def process_thread(
         slot = resolve_slot(conversation)
         trace.slot = slot
         escalation, escalation_evidence = rules.resolve_escalation(conversation)
-        intent, intent_clause, intent_doubt = rules.resolve_intent(conversation, slot, escalation)
+        intent, intent_clause, intent_doubt = rules.resolve_intent(
+            conversation, slot, escalation, _escalation_clause(escalation_evidence)
+        )
         mood = rules.resolve_mood(conversation, escalation)
         issue = rules.resolve_issue_category(conversation, intent, scheduled=slot.candidate_date is not None)
         lead = rules.resolve_sales_lead(conversation)
         questions = _unresolved(conversation, slot, intent, issue, lead, intent_doubt)
+        contextual = settings.llm_routing in {"contextual", "semantic_first"}
+        intent_candidates = rules._intent_candidates(conversation, slot) if contextual else []
+        if contextual:
+            questions = _contextual_questions(
+                conversation,
+                slot,
+                intent_candidates,
+                questions,
+                intent_source=intent_clause,
+                semantic_first=settings.llm_routing == "semantic_first",
+            )
         if settings.llm_routing == "always" and conversation.customer_clauses:
             questions = questions | {"intent", "issue_category", "sales_lead"}
         trace.model_questions = questions
@@ -110,6 +128,7 @@ async def process_thread(
         with trace.stage("model", on_stage):
             grounded = await adapter.propose(conversation, questions, usage, deadline)
         trace.model_failures = usage.failures
+        trace.model_attempts = usage.attempts
         trace.model_usage_available = usage.calls == usage.reported_calls
 
     semantic_doubt: set[str] = set(intent_doubt) | set(lead.uncertainty)
@@ -117,9 +136,23 @@ async def process_thread(
         semantic_doubt.add(Uncertainty.AMBIGUOUS_MESSAGE_IDS)
     if grounded is not None:
         with trace.stage("extraction", on_stage):
+            eligible = questions - {"intent"} if slot.authorised else questions
+            if (
+                contextual
+                and (source := grounded.evidence.get("intent")) is not None
+                and any(
+                    choice.intent != grounded.value("intent")
+                    and choice.strength is Strength.STRONG
+                    and (choice.clause.position, choice.clause.index)
+                    > (source.clause.position, source.clause.index)
+                    and rules._is_explicit_request(conversation, choice.clause)
+                    for choice in intent_candidates
+                )
+            ):
+                eligible -= {"intent"}
             intent, issue, mood, escalation, lead, accepted = _reconcile(
                 grounded,
-                questions - {"intent"} if slot.authorised else questions,
+                eligible,
                 conversation,
                 intent,
                 issue,
@@ -145,21 +178,33 @@ async def process_thread(
         )
     if identity_evidence.phones or identity_evidence.written_regs or identity_evidence.names:
         with trace.stage("customer_lookup", on_stage):
-            record, conflict, lookup_failed = await _lookup_identity(tools, identity_evidence, trace)
+            record, conflict, identity = await _lookup_identity(tools, identity_evidence, trace)
     else:
-        record, conflict, lookup_failed = None, False, False
+        unread = identity_evidence.unparsed_claim
+        record, conflict = None, False
+        identity = ident.IdentityState.UNRESOLVED if unread else ident.IdentityState.UNREGISTERED
+    trace.identity = identity
 
     with trace.stage("extraction", on_stage):
         trace.customer_name = (record or {}).get("name")
         vehicle, ambiguous_vehicle = ident.resolve_vehicle(record, identity_evidence)
         deadline_date = _deadline_date(intent, slot, conversation)
         urgency = rules.resolve_urgency(conversation, escalation, deadline_date)
+        # Semantic interpretation cannot supply the intent used to authorize a reservation.
+        booking_intent = rule_intent
+        if booking_intent == "complaint" and rules.explicit_booking_in_complaint(conversation, slot):
+            booking_intent = "service_booking"
+        unverified_move = rule_intent == "reschedule" and slot.external_appointment and record is None
+        if unverified_move:
+            semantic_doubt.add(Uncertainty.CONFLICTING_IDENTITY)
         plan = plan_booking(
-            rule_intent if slot.authorised else intent,
+            booking_intent,
             slot,
             identity_conflict=(
                 conflict
+                or not identity.settled
                 or conversation.ambiguous_ids
+                or unverified_move
                 or (
                     slot.required_registration is not None
                     and (record is None or vehicle.reg_number != slot.required_registration)
@@ -172,6 +217,14 @@ async def process_thread(
             slot_id, status = await _reserve(tools, plan, trace)
     else:
         slot_id, status = None, plan.status
+    if plan.reason == IDENTITY_HOLD:
+        semantic_doubt.add(Uncertainty.UNRESOLVED_IDENTITY)
+    # Write boundary: whatever any earlier stage decided, inventory is only reserved for a customer
+    # the lookups settled. Consent, availability or a model proposal cannot stand in for that.
+    if slot_id is not None and not identity.settled:
+        trace.notes.append("reservation withheld at write: customer identity unresolved")
+        slot_id, status = None, "awaiting_customer"
+        semantic_doubt.add(Uncertainty.UNRESOLVED_IDENTITY)
 
     ticket = Ticket(
         thread_id=thread.thread_id,
@@ -209,21 +262,27 @@ async def process_thread(
         trace.notes.append("existing receipt belongs to a different request")
     if ticket.booking.slot_id is not None:
         trace.confirmed_slot = plan.requested
+    trace.booking_reason = booking_reason(ticket, plan, unknown, trace.notes)
     trace.uncertainty = assess(
         slot,
         plan,
         identity_conflict=conflict,
         ambiguous_vehicle=ambiguous_vehicle,
-        lookup_unverified=lookup_failed,
+        lookup_unverified=record is None and not identity.settled,
         write_unknown=unknown,
         extra=frozenset(semantic_doubt),
     )
     ticket.needs_human = should_abstain(trace.uncertainty)
     trace.evidence = _collect_evidence(
-        conversation, ticket, slot, escalation_evidence, lead, intent_clause, grounded
+        conversation, ticket, slot, escalation_evidence, lead, intent_clause, grounded, trace.model_accepted
     )
     trace.elapsed_ms = deadline.elapsed_ms()
     return ticket, trace
+
+
+def _escalation_clause(evidence: Evidence | None) -> Clause | None:
+    """Where the escalation rests, so intent selection can place it in the conversation."""
+    return None if evidence is None else evidence.clause
 
 
 def _unresolved(
@@ -254,6 +313,57 @@ def _unresolved(
     if transcripts and (intent == "other" or issue == "other"):
         questions.update({"intent", "issue_category"})
     return frozenset(questions)
+
+
+def _contextual_questions(
+    conversation: Conversation,
+    slot: SlotState,
+    candidates: list[rules.IntentCandidate],
+    questions: frozenset[str],
+    *,
+    intent_source: Clause | None,
+    semantic_first: bool,
+) -> frozenset[str]:
+    requests = {
+        candidate.intent
+        for candidate in candidates
+        if rules._is_explicit_request(conversation, candidate.clause)
+    }
+    if len(requests) > 1:
+        questions |= {"intent"}
+    if (
+        "intent" not in questions
+        and not slot.authorised
+        and _later_unclassified_question(conversation, candidates, intent_source)
+    ):
+        questions |= {"intent"}
+    if semantic_first and (
+        len(conversation.customer_messages) >= 3
+        or len(requests) > 1
+        or any(m.type == "voice_note_transcript" for m in conversation.customer_messages)
+    ):
+        questions |= {"intent", "issue_category", "mood", "sales_lead"}
+    return questions - {"intent"} if slot.authorised else questions
+
+
+def _later_unclassified_question(
+    conversation: Conversation, candidates: list[rules.IntentCandidate], origin: Clause | None
+) -> bool:
+    if origin is None:
+        return False
+    known = {item.clause for item in candidates if item.strength is Strength.STRONG}
+    for clause in conversation.customer_clauses:
+        if (
+            clause.position > origin.position
+            and clause not in known
+            and len(clause.text) >= MIN_SEMANTIC_TEXT
+            and clause.temporal is Temporal.CURRENT
+            and not clause.negated(0, len(clause.text))
+        ):
+            lo, hi = conversation._enclosing_sentence(clause.message_id, clause.start, clause.end)
+            if "?" in conversation.views[clause.message_id].text[lo:hi]:
+                return True
+    return False
 
 
 # The model may read meaning. It may never remove an escalation or weaken a verified fact.
@@ -334,17 +444,20 @@ def _deadline_date(intent: str, slot: SlotState, conversation: Conversation):
 
 async def _lookup_identity(
     tools: ToolClient, evidence: ident.IdentityEvidence, trace: RunTrace
-) -> tuple[dict | None, bool, bool]:
+) -> tuple[dict | None, bool, ident.IdentityState]:
     """Phone, then an explicit registration, then a unique verified name. Bounded to three calls."""
     queries: list[dict[str, str]] = [{"phone": p} for p in evidence.phones[:1]]
     queries += [{"reg_number": r} for r in reversed(evidence.written_regs)]
     if not evidence.written_regs and len(evidence.spoken_regs) == 1:
         queries += [{"reg_number": evidence.spoken_regs[0]}]
     queries += [{"phone": p} for p in evidence.phones[1:MAX_LOOKUPS]]
-    queries += [{"name": n} for n in evidence.names[:1]]
+    names = list(dict.fromkeys(evidence.names))
+    queries += [{"name": n} for n in names[:2]]
+    queries = queries[:MAX_LOOKUPS]
     records: list[dict] = []
-    failed = False
-    for query in queries[:MAX_LOOKUPS]:
+    failed = ambiguous_name = named_on_file = False
+    unknown_names: list[str] = []
+    for query in queries:
         try:
             record = await tools.customer_lookup(**query)
         except ToolUnavailable as exc:
@@ -354,8 +467,13 @@ async def _lookup_identity(
         if record is None:
             continue
         if "matches" in record:
-            record = ident.unique_name_match(record["matches"], evidence)
+            matches = record["matches"]
+            named_on_file = named_on_file or bool(ident.whole_name_matches(matches, query["name"]))
+            record, ambiguous = ident.resolve_name(matches, query["name"], evidence)
+            ambiguous_name = ambiguous_name or ambiguous
             if record is None:
+                if not matches and ident.FULL_NAME_RE.fullmatch(query["name"]):
+                    unknown_names.append(query["name"])
                 continue
         records.append(record)
         # An explicit registration is the only evidence that can contradict a matched phone.
@@ -366,7 +484,44 @@ async def _lookup_identity(
     canonical, conflict = ident.reconcile(records, evidence)
     if conflict:
         trace.notes.append("identity evidence conflicts between lookups")
-    return canonical, conflict, failed and canonical is None
+    asked = {q["name"] for q in queries if "name" in q}
+    unasked_name = any(name not in asked for name in names)
+    if canonical is None and unknown_names:
+        # A full name nobody carries may still be an existing customer written differently: a
+        # reversed name or a typo in one word. Each word is looked up on its own.
+        name = unknown_names[0]
+        for word in name.split():
+            try:
+                found = await tools.customer_lookup(name=word)
+            except ToolUnavailable as exc:
+                failed = True
+                trace.notes.append(f"lookup unavailable: {type(exc).__name__}")
+                break
+            matches = found.get("matches", []) if found else []
+            # A reversed name or a typo in one word still points at the existing record, and a full
+            # page may hide it beyond the directory's cap: either way the customer may be on file.
+            if any(ident.close_name(str(m.get("name", "")), name) for m in matches) or (
+                len(matches) >= ident.NAME_MATCH_CAP
+            ):
+                named_on_file = True
+                break
+    if canonical is not None:
+        # Any unanswered lookup could have named a different customer for the same evidence.
+        unresolved = conflict or failed
+        state = ident.IdentityState.UNRESOLVED if unresolved else ident.IdentityState.VERIFIED
+    elif conflict or failed or ambiguous_name or unasked_name or named_on_file or evidence.unparsed_claim:
+        # An identity claim we could not resolve: a name already on file, conflicting records, an
+        # unanswered lookup, or a name we could not read. The contract's null customer_id is for a
+        # customer who cannot be identified, not for one who may be somebody on file.
+        if ambiguous_name or named_on_file:
+            trace.notes.append("stated name matches existing customers without a unique match")
+        elif evidence.unparsed_claim:
+            trace.notes.append("the customer stated a name that could not be read")
+        state = ident.IdentityState.UNRESOLVED
+    else:
+        # No identity claim conflicts with a new customer: the ticket carries customer_id null.
+        state = ident.IdentityState.UNREGISTERED
+    return canonical, conflict, state
 
 
 async def _reserve(tools: ToolClient, plan, trace: RunTrace) -> tuple[str | None, str]:
@@ -447,6 +602,7 @@ def _collect_evidence(
     lead: rules.LeadDecision,
     intent_clause,
     grounded: Grounded | None,
+    accepted: tuple[str, ...],
 ) -> tuple[Evidence, ...]:
     """The verified trail the cockpit renders; built from the same clauses the rules used."""
     items: list[Evidence] = []
@@ -496,16 +652,11 @@ def _collect_evidence(
         and escalation_evidence.value == ticket.escalation.reason
     ):
         items.append(escalation_evidence)
-    if (
-        ticket.escalation.escalate
-        and grounded is not None
-        and (source := grounded.evidence.get("escalation")) is not None
-        and source.value == ticket.escalation.reason
-    ):
-        items.append(source)
+    if grounded is not None:
+        items.extend(grounded.evidence[field] for field in accepted if field != "sales_lead")
     if ticket.sales_lead.is_lead:
         items.extend(item for item in lead.evidence if item.quote in ticket.sales_lead.evidence)
-    if intent_clause is not None:
+    if intent_clause is not None and "intent" not in accepted:
         items.append(
             conversation.evidence(
                 "intent",

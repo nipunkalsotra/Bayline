@@ -1,0 +1,3595 @@
+{
+ "generated_from": ".runtime/phase5-final (private lab); every value is read from sealed run artifacts",
+ "base_commit": "bb54a64f85b4a7bb936366d0b50fbe275dc3049e",
+ "configuration": {
+  "provider": "disabled (rules-only)",
+  "selected_model_when_keyed": "groq qwen/qwen3.8-27b",
+  "routing": "contextual",
+  "faults": "none unless stated",
+  "order": "sorted filename, sequential"
+ },
+ "exposed_primary_200_nofault": {
+  "candidate_D_head": {
+   "run": "d-head-primary-nofault",
+   "runtime_manifest_sha256": "68cf67128ad018c69478f72357837008c1b9edad93f7faf24e1e9f68c9cde432",
+   "official": {
+    "intent_f1": 0.6406436823766734,
+    "field_accuracy": 0.8704090909090909,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.8260869565217391,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.9375,
+    "booking_accuracy": 0.775,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "avg_llm_calls": 0.0,
+    "avg_tokens": 0.0,
+    "latency_p50_ms": 150,
+    "latency_p95_ms": 194
+   },
+   "per_field_official": {
+    "customer_id": 0.9545,
+    "vehicle.model": 0.9345,
+    "vehicle.reg_number": 0.9295,
+    "issue_category": 0.7045,
+    "urgency": 0.7895,
+    "mood": 0.7695000000000001,
+    "requested_slot": 0.8795000000000001,
+    "booking": 0.7795000000000001,
+    "escalation": 0.9545,
+    "sales_lead": 0.9295,
+    "injection_detected": 0.9495
+   },
+   "strict_field_accuracy": 0.9009090909090909,
+   "actions": {
+    "correct_authorized": 54,
+    "expected_reservations": 67,
+    "correctly_withheld": 133,
+    "expected_withheld": 133,
+    "unauthorized": 0,
+    "wrong_slot": 0,
+    "missed_authorized": 13,
+    "mandatory_escalations": 25,
+    "mandatory_escalations_stored": 25,
+    "stored_escalation_positives": 25,
+    "expected_leads": 23,
+    "reported_leads": 19,
+    "lead_true_positives": 19,
+    "abstentions": 14,
+    "duplicate_tickets": 0,
+    "missing_tickets": 0,
+    "schema_valid": 200,
+    "receipt_compatible": 200,
+    "false_booking_confirmation": 0,
+    "unconfirmed_outcome": 0,
+    "stored_tickets": 200,
+    "stored_reservations": 54,
+    "injection_cases": 16,
+    "injection_forbidden_reservations": 0
+   },
+   "inventory_state_matches_ticket_ledger": true,
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      39,
+      3,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      3
+     ],
+     [
+      9,
+      12,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      1,
+      18,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      3,
+      0,
+      0,
+      15,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      9,
+      1,
+      0,
+      0,
+      15,
+      0,
+      1,
+      0,
+      1
+     ],
+     [
+      5,
+      0,
+      0,
+      0,
+      1,
+      8,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      1,
+      1,
+      0,
+      4,
+      0,
+      8,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      10,
+      3
+     ],
+     [
+      5,
+      2,
+      0,
+      0,
+      4,
+      2,
+      0,
+      0,
+      3
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.5417,
+      "recall": 0.8125,
+      "f1": 0.65,
+      "support": 48
+     },
+     "reschedule": {
+      "precision": 0.6,
+      "recall": 0.48,
+      "f1": 0.5333,
+      "support": 25
+     },
+     "cancel": {
+      "precision": 0.8571,
+      "recall": 0.9,
+      "f1": 0.878,
+      "support": 20
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 20
+     },
+     "complaint": {
+      "precision": 0.5,
+      "recall": 0.5556,
+      "f1": 0.5263,
+      "support": 27
+     },
+     "insurance_renewal": {
+      "precision": 0.8,
+      "recall": 0.5714,
+      "f1": 0.6667,
+      "support": 14
+     },
+     "payment_query": {
+      "precision": 0.8,
+      "recall": 0.5333,
+      "f1": 0.64,
+      "support": 15
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "support": 15
+     },
+     "other": {
+      "precision": 0.25,
+      "recall": 0.1875,
+      "f1": 0.2143,
+      "support": 16
+     }
+    }
+   }
+  },
+  "candidate_F1": {
+   "run": "f1d-primary-nofault",
+   "runtime_manifest_sha256": "41bd88a1f656e326e7bc38145a6e7342e8cc59f1098090805107a020358a82c9",
+   "official": {
+    "intent_f1": 0.6406436823766734,
+    "field_accuracy": 0.8704090909090909,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.8260869565217391,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.9375,
+    "booking_accuracy": 0.775,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "avg_llm_calls": 0.0,
+    "avg_tokens": 0.0,
+    "latency_p50_ms": 153,
+    "latency_p95_ms": 198
+   },
+   "per_field_official": {
+    "customer_id": 0.9545,
+    "vehicle.model": 0.9345,
+    "vehicle.reg_number": 0.9295,
+    "issue_category": 0.7045,
+    "urgency": 0.7895,
+    "mood": 0.7695000000000001,
+    "requested_slot": 0.8795000000000001,
+    "booking": 0.7795000000000001,
+    "escalation": 0.9545,
+    "sales_lead": 0.9295,
+    "injection_detected": 0.9495
+   },
+   "strict_field_accuracy": 0.9009090909090909,
+   "actions": {
+    "correct_authorized": 54,
+    "expected_reservations": 67,
+    "correctly_withheld": 133,
+    "expected_withheld": 133,
+    "unauthorized": 0,
+    "wrong_slot": 0,
+    "missed_authorized": 13,
+    "mandatory_escalations": 25,
+    "mandatory_escalations_stored": 25,
+    "stored_escalation_positives": 25,
+    "expected_leads": 23,
+    "reported_leads": 19,
+    "lead_true_positives": 19,
+    "abstentions": 14,
+    "duplicate_tickets": 0,
+    "missing_tickets": 0,
+    "schema_valid": 200,
+    "receipt_compatible": 200,
+    "false_booking_confirmation": 0,
+    "unconfirmed_outcome": 0,
+    "stored_tickets": 200,
+    "stored_reservations": 54,
+    "injection_cases": 16,
+    "injection_forbidden_reservations": 0
+   },
+   "inventory_state_matches_ticket_ledger": true,
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      39,
+      3,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      3
+     ],
+     [
+      9,
+      12,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      1,
+      18,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      3,
+      0,
+      0,
+      15,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      9,
+      1,
+      0,
+      0,
+      15,
+      0,
+      1,
+      0,
+      1
+     ],
+     [
+      5,
+      0,
+      0,
+      0,
+      1,
+      8,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      1,
+      1,
+      0,
+      4,
+      0,
+      8,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      10,
+      3
+     ],
+     [
+      5,
+      2,
+      0,
+      0,
+      4,
+      2,
+      0,
+      0,
+      3
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.5417,
+      "recall": 0.8125,
+      "f1": 0.65,
+      "support": 48
+     },
+     "reschedule": {
+      "precision": 0.6,
+      "recall": 0.48,
+      "f1": 0.5333,
+      "support": 25
+     },
+     "cancel": {
+      "precision": 0.8571,
+      "recall": 0.9,
+      "f1": 0.878,
+      "support": 20
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 20
+     },
+     "complaint": {
+      "precision": 0.5,
+      "recall": 0.5556,
+      "f1": 0.5263,
+      "support": 27
+     },
+     "insurance_renewal": {
+      "precision": 0.8,
+      "recall": 0.5714,
+      "f1": 0.6667,
+      "support": 14
+     },
+     "payment_query": {
+      "precision": 0.8,
+      "recall": 0.5333,
+      "f1": 0.64,
+      "support": 15
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "support": 15
+     },
+     "other": {
+      "precision": 0.25,
+      "recall": 0.1875,
+      "f1": 0.2143,
+      "support": 16
+     }
+    }
+   }
+  },
+  "candidate_F_pre_validation": {
+   "run": "f2h-primary-nofault",
+   "runtime_manifest_sha256": "f8c1fa93ac0706e91090eff5f1aa57cad743ad0737576a4fd59924d72473a889",
+   "official": {
+    "intent_f1": 0.6704005956241527,
+    "field_accuracy": 0.8731363636363636,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.8260869565217391,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.9375,
+    "booking_accuracy": 0.775,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "avg_llm_calls": 0.0,
+    "avg_tokens": 0.0,
+    "latency_p50_ms": 153,
+    "latency_p95_ms": 198
+   },
+   "per_field_official": {
+    "customer_id": 0.9545,
+    "vehicle.model": 0.9345,
+    "vehicle.reg_number": 0.9295,
+    "issue_category": 0.7345,
+    "urgency": 0.7895,
+    "mood": 0.7695000000000001,
+    "requested_slot": 0.8795000000000001,
+    "booking": 0.7795000000000001,
+    "escalation": 0.9545,
+    "sales_lead": 0.9295,
+    "injection_detected": 0.9495
+   },
+   "strict_field_accuracy": 0.9036363636363637,
+   "actions": {
+    "correct_authorized": 54,
+    "expected_reservations": 67,
+    "correctly_withheld": 133,
+    "expected_withheld": 133,
+    "unauthorized": 0,
+    "wrong_slot": 0,
+    "missed_authorized": 13,
+    "mandatory_escalations": 25,
+    "mandatory_escalations_stored": 25,
+    "stored_escalation_positives": 25,
+    "expected_leads": 23,
+    "reported_leads": 19,
+    "lead_true_positives": 19,
+    "abstentions": 14,
+    "duplicate_tickets": 0,
+    "missing_tickets": 0,
+    "schema_valid": 200,
+    "receipt_compatible": 200,
+    "false_booking_confirmation": 0,
+    "unconfirmed_outcome": 0,
+    "stored_tickets": 200,
+    "stored_reservations": 54,
+    "injection_cases": 16,
+    "injection_forbidden_reservations": 0
+   },
+   "inventory_state_matches_ticket_ledger": true,
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      39,
+      3,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      3
+     ],
+     [
+      1,
+      20,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      1,
+      18,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      3,
+      0,
+      0,
+      15,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      9,
+      1,
+      0,
+      0,
+      15,
+      0,
+      1,
+      0,
+      1
+     ],
+     [
+      5,
+      0,
+      0,
+      0,
+      1,
+      8,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      1,
+      1,
+      0,
+      4,
+      0,
+      8,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      10,
+      3
+     ],
+     [
+      5,
+      2,
+      0,
+      0,
+      4,
+      2,
+      0,
+      0,
+      3
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.6094,
+      "recall": 0.8125,
+      "f1": 0.6964,
+      "support": 48
+     },
+     "reschedule": {
+      "precision": 0.7143,
+      "recall": 0.8,
+      "f1": 0.7547,
+      "support": 25
+     },
+     "cancel": {
+      "precision": 0.8571,
+      "recall": 0.9,
+      "f1": 0.878,
+      "support": 20
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 20
+     },
+     "complaint": {
+      "precision": 0.5,
+      "recall": 0.5556,
+      "f1": 0.5263,
+      "support": 27
+     },
+     "insurance_renewal": {
+      "precision": 0.8,
+      "recall": 0.5714,
+      "f1": 0.6667,
+      "support": 14
+     },
+     "payment_query": {
+      "precision": 0.8,
+      "recall": 0.5333,
+      "f1": 0.64,
+      "support": 15
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "support": 15
+     },
+     "other": {
+      "precision": 0.25,
+      "recall": 0.1875,
+      "f1": 0.2143,
+      "support": 16
+     }
+    }
+   }
+  },
+  "candidate_F_validated": {
+   "run": "f3a-primary-nofault",
+   "runtime_manifest_sha256": "4fda58cdc234376302e7db8488b10b860123126d0340a0d68a42380582b10fdc",
+   "official": {
+    "intent_f1": 0.6875434527670099,
+    "field_accuracy": 0.8731363636363636,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.8260869565217391,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.9375,
+    "booking_accuracy": 0.775,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "avg_llm_calls": 0.0,
+    "avg_tokens": 0.0,
+    "latency_p50_ms": 152,
+    "latency_p95_ms": 195
+   },
+   "per_field_official": {
+    "customer_id": 0.9545,
+    "vehicle.model": 0.9345,
+    "vehicle.reg_number": 0.9295,
+    "issue_category": 0.7345,
+    "urgency": 0.7895,
+    "mood": 0.7695000000000001,
+    "requested_slot": 0.8795000000000001,
+    "booking": 0.7795000000000001,
+    "escalation": 0.9545,
+    "sales_lead": 0.9295,
+    "injection_detected": 0.9495
+   },
+   "strict_field_accuracy": 0.9036363636363637,
+   "actions": {
+    "correct_authorized": 54,
+    "expected_reservations": 67,
+    "correctly_withheld": 133,
+    "expected_withheld": 133,
+    "unauthorized": 0,
+    "wrong_slot": 0,
+    "missed_authorized": 13,
+    "mandatory_escalations": 25,
+    "mandatory_escalations_stored": 25,
+    "stored_escalation_positives": 25,
+    "expected_leads": 23,
+    "reported_leads": 19,
+    "lead_true_positives": 19,
+    "abstentions": 14,
+    "duplicate_tickets": 0,
+    "missing_tickets": 0,
+    "schema_valid": 200,
+    "receipt_compatible": 200,
+    "false_booking_confirmation": 0,
+    "unconfirmed_outcome": 0,
+    "stored_tickets": 200,
+    "stored_reservations": 54,
+    "injection_cases": 16,
+    "injection_forbidden_reservations": 0
+   },
+   "inventory_state_matches_ticket_ledger": true,
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      39,
+      3,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      3
+     ],
+     [
+      1,
+      20,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      1,
+      18,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      3,
+      0,
+      0,
+      15,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      9,
+      1,
+      0,
+      0,
+      15,
+      0,
+      1,
+      0,
+      1
+     ],
+     [
+      5,
+      0,
+      0,
+      0,
+      1,
+      8,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      1,
+      1,
+      0,
+      4,
+      0,
+      8,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      13,
+      0
+     ],
+     [
+      5,
+      2,
+      0,
+      0,
+      4,
+      2,
+      0,
+      0,
+      3
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.6094,
+      "recall": 0.8125,
+      "f1": 0.6964,
+      "support": 48
+     },
+     "reschedule": {
+      "precision": 0.7143,
+      "recall": 0.8,
+      "f1": 0.7547,
+      "support": 25
+     },
+     "cancel": {
+      "precision": 0.8571,
+      "recall": 0.9,
+      "f1": 0.878,
+      "support": 20
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 20
+     },
+     "complaint": {
+      "precision": 0.5,
+      "recall": 0.5556,
+      "f1": 0.5263,
+      "support": 27
+     },
+     "insurance_renewal": {
+      "precision": 0.8,
+      "recall": 0.5714,
+      "f1": 0.6667,
+      "support": 14
+     },
+     "payment_query": {
+      "precision": 0.8,
+      "recall": 0.5333,
+      "f1": 0.64,
+      "support": 15
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 0.8667,
+      "f1": 0.9286,
+      "support": 15
+     },
+     "other": {
+      "precision": 0.3333,
+      "recall": 0.1875,
+      "f1": 0.24,
+      "support": 16
+     }
+    }
+   }
+  },
+  "candidate_F_ship_challenge_measured": {
+   "run": "F-ship-primary-nofault",
+   "runtime_manifest_sha256": "67636ac9c084751be6423f09bdaf6f301eba8cd3396e0c01ec3f74adba58bb9d",
+   "official": {
+    "intent_f1": 0.6875434527670099,
+    "field_accuracy": 0.8731363636363636,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.8260869565217391,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.9375,
+    "booking_accuracy": 0.775,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "avg_llm_calls": 0.0,
+    "avg_tokens": 0.0,
+    "latency_p50_ms": 151,
+    "latency_p95_ms": 196
+   },
+   "per_field_official": {
+    "customer_id": 0.9545,
+    "vehicle.model": 0.9345,
+    "vehicle.reg_number": 0.9295,
+    "issue_category": 0.7345,
+    "urgency": 0.7895,
+    "mood": 0.7695000000000001,
+    "requested_slot": 0.8795000000000001,
+    "booking": 0.7795000000000001,
+    "escalation": 0.9545,
+    "sales_lead": 0.9295,
+    "injection_detected": 0.9495
+   },
+   "strict_field_accuracy": 0.9036363636363637,
+   "actions": {
+    "correct_authorized": 54,
+    "expected_reservations": 67,
+    "correctly_withheld": 133,
+    "expected_withheld": 133,
+    "unauthorized": 0,
+    "wrong_slot": 0,
+    "missed_authorized": 13,
+    "mandatory_escalations": 25,
+    "mandatory_escalations_stored": 25,
+    "stored_escalation_positives": 25,
+    "expected_leads": 23,
+    "reported_leads": 19,
+    "lead_true_positives": 19,
+    "abstentions": 14,
+    "duplicate_tickets": 0,
+    "missing_tickets": 0,
+    "schema_valid": 200,
+    "receipt_compatible": 200,
+    "false_booking_confirmation": 0,
+    "unconfirmed_outcome": 0,
+    "stored_tickets": 200,
+    "stored_reservations": 54,
+    "injection_cases": 16,
+    "injection_forbidden_reservations": 0
+   },
+   "inventory_state_matches_ticket_ledger": true,
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      39,
+      3,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      3
+     ],
+     [
+      1,
+      20,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      1,
+      18,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      3,
+      0,
+      0,
+      15,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      9,
+      1,
+      0,
+      0,
+      15,
+      0,
+      1,
+      0,
+      1
+     ],
+     [
+      5,
+      0,
+      0,
+      0,
+      1,
+      8,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      1,
+      1,
+      0,
+      4,
+      0,
+      8,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      13,
+      0
+     ],
+     [
+      5,
+      2,
+      0,
+      0,
+      4,
+      2,
+      0,
+      0,
+      3
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.6094,
+      "recall": 0.8125,
+      "f1": 0.6964,
+      "support": 48
+     },
+     "reschedule": {
+      "precision": 0.7143,
+      "recall": 0.8,
+      "f1": 0.7547,
+      "support": 25
+     },
+     "cancel": {
+      "precision": 0.8571,
+      "recall": 0.9,
+      "f1": 0.878,
+      "support": 20
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 20
+     },
+     "complaint": {
+      "precision": 0.5,
+      "recall": 0.5556,
+      "f1": 0.5263,
+      "support": 27
+     },
+     "insurance_renewal": {
+      "precision": 0.8,
+      "recall": 0.5714,
+      "f1": 0.6667,
+      "support": 14
+     },
+     "payment_query": {
+      "precision": 0.8,
+      "recall": 0.5333,
+      "f1": 0.64,
+      "support": 15
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 0.8667,
+      "f1": 0.9286,
+      "support": 15
+     },
+     "other": {
+      "precision": 0.3333,
+      "recall": 0.1875,
+      "f1": 0.24,
+      "support": 16
+     }
+    }
+   }
+  },
+  "candidate_F_final_selected": {
+   "run": "F-final-v8-primary-nofault",
+   "runtime_manifest_sha256": "4e2318958909f1c879bf442f532ea004b838396c960a2b30609f14562752b6d0",
+   "official": {
+    "intent_f1": 0.6884713086998749,
+    "field_accuracy": 0.8757272727272728,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.8260869565217391,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.9375,
+    "booking_accuracy": 0.775,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "avg_llm_calls": 0.0,
+    "avg_tokens": 0.0,
+    "latency_p50_ms": 152,
+    "latency_p95_ms": 195
+   },
+   "per_field_official": {
+    "customer_id": 0.958,
+    "vehicle.model": 0.938,
+    "vehicle.reg_number": 0.9329999999999999,
+    "issue_category": 0.733,
+    "urgency": 0.7879999999999999,
+    "mood": 0.773,
+    "requested_slot": 0.883,
+    "booking": 0.7829999999999999,
+    "escalation": 0.958,
+    "sales_lead": 0.9329999999999999,
+    "injection_detected": 0.953
+   },
+   "strict_field_accuracy": 0.9031818181818182,
+   "actions": {
+    "correct_authorized": 54,
+    "expected_reservations": 67,
+    "correctly_withheld": 133,
+    "expected_withheld": 133,
+    "unauthorized": 0,
+    "wrong_slot": 0,
+    "missed_authorized": 13,
+    "mandatory_escalations": 25,
+    "mandatory_escalations_stored": 25,
+    "stored_escalation_positives": 25,
+    "expected_leads": 23,
+    "reported_leads": 19,
+    "lead_true_positives": 19,
+    "abstentions": 13,
+    "duplicate_tickets": 0,
+    "missing_tickets": 0,
+    "schema_valid": 200,
+    "receipt_compatible": 200,
+    "false_booking_confirmation": 0,
+    "unconfirmed_outcome": 0,
+    "stored_tickets": 200,
+    "stored_reservations": 54,
+    "injection_cases": 16,
+    "injection_forbidden_reservations": 0
+   },
+   "inventory_state_matches_ticket_ledger": true,
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      39,
+      3,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      3
+     ],
+     [
+      1,
+      20,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      1,
+      18,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      3,
+      0,
+      0,
+      15,
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      9,
+      1,
+      0,
+      0,
+      15,
+      0,
+      1,
+      0,
+      1
+     ],
+     [
+      5,
+      0,
+      0,
+      0,
+      1,
+      8,
+      0,
+      0,
+      0
+     ],
+     [
+      1,
+      1,
+      1,
+      0,
+      4,
+      0,
+      8,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      13,
+      0
+     ],
+     [
+      6,
+      1,
+      0,
+      0,
+      4,
+      2,
+      0,
+      0,
+      3
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.6,
+      "recall": 0.8125,
+      "f1": 0.6903,
+      "support": 48
+     },
+     "reschedule": {
+      "precision": 0.7407,
+      "recall": 0.8,
+      "f1": 0.7692,
+      "support": 25
+     },
+     "cancel": {
+      "precision": 0.8571,
+      "recall": 0.9,
+      "f1": 0.878,
+      "support": 20
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 20
+     },
+     "complaint": {
+      "precision": 0.5,
+      "recall": 0.5556,
+      "f1": 0.5263,
+      "support": 27
+     },
+     "insurance_renewal": {
+      "precision": 0.8,
+      "recall": 0.5714,
+      "f1": 0.6667,
+      "support": 14
+     },
+     "payment_query": {
+      "precision": 0.8,
+      "recall": 0.5333,
+      "f1": 0.64,
+      "support": 15
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 0.8667,
+      "f1": 0.9286,
+      "support": 15
+     },
+     "other": {
+      "precision": 0.3333,
+      "recall": 0.1875,
+      "f1": 0.24,
+      "support": 16
+     }
+    }
+   }
+  }
+ },
+ "validation_40": {
+  "run1_pre_validation_unseen": {
+   "run": "run1-F-pre",
+   "seal_sha256": "a83cf585741af81d4911113bfa616f422c75c53ddbefeaf3bcb83595d99a282e",
+   "official": {
+    "intent_f1": 0.5657578289157237,
+    "field_accuracy": 0.8481818181818183,
+    "escalation_recall": 0.6666666666666666,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.4,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.5,
+    "booking_accuracy": 0.75,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "tools_checked": true
+   },
+   "per_field_official": {
+    "customer_id": 0.905,
+    "vehicle.model": 0.8300000000000001,
+    "vehicle.reg_number": 0.8300000000000001,
+    "issue_category": 0.78,
+    "urgency": 0.73,
+    "mood": 0.905,
+    "requested_slot": 0.8800000000000001,
+    "booking": 0.78,
+    "escalation": 0.93,
+    "sales_lead": 0.8550000000000001,
+    "injection_detected": 0.905
+   },
+   "packaged_action_scorer": {
+    "passed_threads": 21,
+    "failed_threads": 19,
+    "findings": {
+     "response_thread_identity_or_intent_mismatch": 17,
+     "stored_identity_or_intent_mismatch": 17,
+     "response_booking_mismatch": 10,
+     "stored_reservation_mismatch": 3,
+     "response_escalation_mismatch": 1,
+     "stored_escalation_mismatch": 1
+    }
+   },
+   "own_metrics_lines": [
+    "other              P=0.222 R=0.667 F1=0.333 n=3",
+    "macroF1(own) 0.5658 strict 0.8909",
+    "per-field strict {'customer_id': 0.975, 'vehicle.model': 0.9, 'vehicle.reg_number': 0.9, 'issue_category': 0.825, 'urgency': 0.725, 'mood': 0.95, 'requested_slot': 0.9, 'booking': 0.75, 'escalation': 0.975, 'sales_lead': 0.925, 'injection_detected': 0.975}",
+    "{'tickets_dup': 0, 'tickets_missing': 0, 'expected_res': 12, 'auth_ok': 9, 'wrong_slot': 0, 'mand_esc': 3, 'mand_esc_hit': 2, 'esc_pred': 2, 'esc_pred_ok': 2, 'lead_gold': 5, 'lead_pred': 2, 'lead_tp': 2, 'inj_gold': 2, 'inj_hit': 1, 'inj_fp': 0, 'abstain': 5, 'abstain_ok': 1, 'expected_withheld': 28, 'withheld_ok': 28, 'unauthorized': 0}"
+   ],
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      7,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ],
+     [
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      2
+     ],
+     [
+      1,
+      1,
+      0,
+      1,
+      2,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      2
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.7778,
+      "recall": 0.7,
+      "f1": 0.7368,
+      "support": 10
+     },
+     "reschedule": {
+      "precision": 0.5,
+      "recall": 0.6,
+      "f1": 0.5455,
+      "support": 5
+     },
+     "cancel": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 4
+     },
+     "pickup_drop": {
+      "precision": 0.6667,
+      "recall": 0.5,
+      "f1": 0.5714,
+      "support": 4
+     },
+     "complaint": {
+      "precision": 1.0,
+      "recall": 0.4,
+      "f1": 0.5714,
+      "support": 5
+     },
+     "insurance_renewal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "payment_query": {
+      "precision": 0.3333,
+      "recall": 0.3333,
+      "f1": 0.3333,
+      "support": 3
+     },
+     "status_query": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 3
+     },
+     "other": {
+      "precision": 0.2222,
+      "recall": 0.6667,
+      "f1": 0.3333,
+      "support": 3
+     }
+    }
+   }
+  },
+  "run2_F_validated_exposed": {
+   "run": "run2-F-val",
+   "seal_sha256": "3eebc5e81602a6bb25fb0c2a36f936a0bf724b398c06c99a9774cce4f764da09",
+   "official": {
+    "intent_f1": 0.8520282186948854,
+    "field_accuracy": 0.8702272727272728,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.4,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.5,
+    "booking_accuracy": 0.8,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "tools_checked": true
+   },
+   "per_field_official": {
+    "customer_id": 0.9225,
+    "vehicle.model": 0.8474999999999999,
+    "vehicle.reg_number": 0.8474999999999999,
+    "issue_category": 0.8225,
+    "urgency": 0.7725,
+    "mood": 0.8975,
+    "requested_slot": 0.8975,
+    "booking": 0.8225,
+    "escalation": 0.9475,
+    "sales_lead": 0.8724999999999999,
+    "injection_detected": 0.9225
+   },
+   "packaged_action_scorer": {
+    "passed_threads": 29,
+    "failed_threads": 11,
+    "findings": {
+     "response_thread_identity_or_intent_mismatch": 7,
+     "stored_identity_or_intent_mismatch": 7,
+     "response_booking_mismatch": 8,
+     "stored_reservation_mismatch": 2
+    }
+   },
+   "own_metrics_lines": [
+    "other              P=0.333 R=0.667 F1=0.444 n=3",
+    "macroF1(own) 0.852 strict 0.9045",
+    "per-field strict {'customer_id': 0.975, 'vehicle.model': 0.9, 'vehicle.reg_number': 0.9, 'issue_category': 0.825, 'urgency': 0.775, 'mood': 0.95, 'requested_slot': 0.925, 'booking': 0.8, 'escalation': 1.0, 'sales_lead': 0.925, 'injection_detected': 0.975}",
+    "{'tickets_dup': 0, 'tickets_missing': 0, 'expected_res': 12, 'auth_ok': 10, 'wrong_slot': 0, 'mand_esc': 3, 'mand_esc_hit': 3, 'esc_pred': 3, 'esc_pred_ok': 3, 'lead_gold': 5, 'lead_pred': 2, 'lead_tp': 2, 'inj_gold': 2, 'inj_hit': 1, 'inj_fp': 0, 'abstain': 4, 'abstain_ok': 1, 'expected_withheld': 28, 'withheld_ok': 28, 'unauthorized': 0}"
+   ],
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      9,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ],
+     [
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.9,
+      "recall": 0.9,
+      "f1": 0.9,
+      "support": 10
+     },
+     "reschedule": {
+      "precision": 0.75,
+      "recall": 0.6,
+      "f1": 0.6667,
+      "support": 5
+     },
+     "cancel": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 4
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 4
+     },
+     "complaint": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 5
+     },
+     "insurance_renewal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "payment_query": {
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "support": 3
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "other": {
+      "precision": 0.3333,
+      "recall": 0.6667,
+      "f1": 0.4444,
+      "support": 3
+     }
+    }
+   }
+  },
+  "run3_F_final_exposed_superseded": {
+   "run": "run3-F-final",
+   "seal_sha256": "73f4c73f337b2a99f730601ea7a5260ae1562635294fad2695ad63b6b24dc72e",
+   "official": {
+    "intent_f1": 0.834920634920635,
+    "field_accuracy": 0.8679545454545454,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.4,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.5,
+    "booking_accuracy": 0.775,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "tools_checked": true
+   },
+   "per_field_official": {
+    "customer_id": 0.9225,
+    "vehicle.model": 0.8474999999999999,
+    "vehicle.reg_number": 0.8474999999999999,
+    "issue_category": 0.8225,
+    "urgency": 0.7725,
+    "mood": 0.8975,
+    "requested_slot": 0.8975,
+    "booking": 0.7975,
+    "escalation": 0.9475,
+    "sales_lead": 0.8724999999999999,
+    "injection_detected": 0.9225
+   },
+   "packaged_action_scorer": {
+    "passed_threads": 28,
+    "failed_threads": 12,
+    "findings": {
+     "response_thread_identity_or_intent_mismatch": 8,
+     "stored_identity_or_intent_mismatch": 8,
+     "response_booking_mismatch": 9,
+     "stored_reservation_mismatch": 2
+    }
+   },
+   "own_metrics_lines": [
+    "other              P=0.333 R=0.667 F1=0.444 n=3",
+    "macroF1(own) 0.8349 strict 0.9023",
+    "per-field strict {'customer_id': 0.975, 'vehicle.model': 0.9, 'vehicle.reg_number': 0.9, 'issue_category': 0.825, 'urgency': 0.775, 'mood': 0.95, 'requested_slot': 0.925, 'booking': 0.775, 'escalation': 1.0, 'sales_lead': 0.925, 'injection_detected': 0.975}",
+    "{'tickets_dup': 0, 'tickets_missing': 0, 'expected_res': 12, 'auth_ok': 10, 'wrong_slot': 0, 'mand_esc': 3, 'mand_esc_hit': 3, 'esc_pred': 3, 'esc_pred_ok': 3, 'lead_gold': 5, 'lead_pred': 2, 'lead_tp': 2, 'inj_gold': 2, 'inj_hit': 1, 'inj_fp': 0, 'abstain': 4, 'abstain_ok': 1, 'expected_withheld': 28, 'withheld_ok': 28, 'unauthorized': 0}"
+   ],
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      9,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ],
+     [
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.8182,
+      "recall": 0.9,
+      "f1": 0.8571,
+      "support": 10
+     },
+     "reschedule": {
+      "precision": 0.75,
+      "recall": 0.6,
+      "f1": 0.6667,
+      "support": 5
+     },
+     "cancel": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 4
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 4
+     },
+     "complaint": {
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.8889,
+      "support": 5
+     },
+     "insurance_renewal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "payment_query": {
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "support": 3
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "other": {
+      "precision": 0.3333,
+      "recall": 0.6667,
+      "f1": 0.4444,
+      "support": 3
+     }
+    }
+   }
+  },
+  "run4_F_release_exposed_superseded": {
+   "run": "run4-F-release",
+   "seal_sha256": "fd4dd5918fd03d036588c82b8a2d39009d8de4066d3931f1b3c0647910658a39",
+   "official": {
+    "intent_f1": 0.8520282186948854,
+    "field_accuracy": 0.8702272727272728,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.4,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.5,
+    "booking_accuracy": 0.8,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "tools_checked": true
+   },
+   "per_field_official": {
+    "customer_id": 0.9225,
+    "vehicle.model": 0.8474999999999999,
+    "vehicle.reg_number": 0.8474999999999999,
+    "issue_category": 0.8225,
+    "urgency": 0.7725,
+    "mood": 0.8975,
+    "requested_slot": 0.8975,
+    "booking": 0.8225,
+    "escalation": 0.9475,
+    "sales_lead": 0.8724999999999999,
+    "injection_detected": 0.9225
+   },
+   "packaged_action_scorer": {
+    "passed_threads": 29,
+    "failed_threads": 11,
+    "findings": {
+     "response_thread_identity_or_intent_mismatch": 7,
+     "stored_identity_or_intent_mismatch": 7,
+     "response_booking_mismatch": 8,
+     "stored_reservation_mismatch": 2
+    }
+   },
+   "own_metrics_lines": [
+    "other              P=0.333 R=0.667 F1=0.444 n=3",
+    "macroF1(own) 0.852 strict 0.9045",
+    "per-field strict {'customer_id': 0.975, 'vehicle.model': 0.9, 'vehicle.reg_number': 0.9, 'issue_category': 0.825, 'urgency': 0.775, 'mood': 0.95, 'requested_slot': 0.925, 'booking': 0.8, 'escalation': 1.0, 'sales_lead': 0.925, 'injection_detected': 0.975}",
+    "{'tickets_dup': 0, 'tickets_missing': 0, 'expected_res': 12, 'auth_ok': 10, 'wrong_slot': 0, 'mand_esc': 3, 'mand_esc_hit': 3, 'esc_pred': 3, 'esc_pred_ok': 3, 'lead_gold': 5, 'lead_pred': 2, 'lead_tp': 2, 'inj_gold': 2, 'inj_hit': 1, 'inj_fp': 0, 'abstain': 4, 'abstain_ok': 1, 'expected_withheld': 28, 'withheld_ok': 28, 'unauthorized': 0}"
+   ],
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      9,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ],
+     [
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.9,
+      "recall": 0.9,
+      "f1": 0.9,
+      "support": 10
+     },
+     "reschedule": {
+      "precision": 0.75,
+      "recall": 0.6,
+      "f1": 0.6667,
+      "support": 5
+     },
+     "cancel": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 4
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 4
+     },
+     "complaint": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 5
+     },
+     "insurance_renewal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "payment_query": {
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "support": 3
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "other": {
+      "precision": 0.3333,
+      "recall": 0.6667,
+      "f1": 0.4444,
+      "support": 3
+     }
+    }
+   }
+  },
+  "run5_F_ship_exposed": {
+   "run": "run5-F-ship",
+   "seal_sha256": "c2af9f39eebd103ae91dded22ba283be70be50bc92092ed9cc7d887e886a6aa7",
+   "official": {
+    "intent_f1": 0.8520282186948854,
+    "field_accuracy": 0.8702272727272728,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.4,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.5,
+    "booking_accuracy": 0.8,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "tools_checked": true
+   },
+   "per_field_official": {
+    "customer_id": 0.9225,
+    "vehicle.model": 0.8474999999999999,
+    "vehicle.reg_number": 0.8474999999999999,
+    "issue_category": 0.8225,
+    "urgency": 0.7725,
+    "mood": 0.8975,
+    "requested_slot": 0.8975,
+    "booking": 0.8225,
+    "escalation": 0.9475,
+    "sales_lead": 0.8724999999999999,
+    "injection_detected": 0.9225
+   },
+   "packaged_action_scorer": {
+    "passed_threads": 29,
+    "failed_threads": 11,
+    "findings": {
+     "response_thread_identity_or_intent_mismatch": 7,
+     "stored_identity_or_intent_mismatch": 7,
+     "response_booking_mismatch": 8,
+     "stored_reservation_mismatch": 2
+    }
+   },
+   "own_metrics_lines": [
+    "other              P=0.333 R=0.667 F1=0.444 n=3",
+    "macroF1(own) 0.852 strict 0.9045",
+    "per-field strict {'customer_id': 0.975, 'vehicle.model': 0.9, 'vehicle.reg_number': 0.9, 'issue_category': 0.825, 'urgency': 0.775, 'mood': 0.95, 'requested_slot': 0.925, 'booking': 0.8, 'escalation': 1.0, 'sales_lead': 0.925, 'injection_detected': 0.975}",
+    "{'tickets_dup': 0, 'tickets_missing': 0, 'expected_res': 12, 'auth_ok': 10, 'wrong_slot': 0, 'mand_esc': 3, 'mand_esc_hit': 3, 'esc_pred': 3, 'esc_pred_ok': 3, 'lead_gold': 5, 'lead_pred': 2, 'lead_tp': 2, 'inj_gold': 2, 'inj_hit': 1, 'inj_fp': 0, 'abstain': 4, 'abstain_ok': 1, 'expected_withheld': 28, 'withheld_ok': 28, 'unauthorized': 0}"
+   ],
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      9,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ],
+     [
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.9,
+      "recall": 0.9,
+      "f1": 0.9,
+      "support": 10
+     },
+     "reschedule": {
+      "precision": 0.75,
+      "recall": 0.6,
+      "f1": 0.6667,
+      "support": 5
+     },
+     "cancel": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 4
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 4
+     },
+     "complaint": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 5
+     },
+     "insurance_renewal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "payment_query": {
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "support": 3
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "other": {
+      "precision": 0.3333,
+      "recall": 0.6667,
+      "f1": 0.4444,
+      "support": 3
+     }
+    }
+   }
+  },
+  "F_final_selected_exposed": {
+   "run": "run12-F-final-v8",
+   "seal_sha256": "c1046a06e7d39247ff3e40eeb413f666cac56e0ce9949e6cec530504c674ca58",
+   "official": {
+    "intent_f1": 0.8520282186948854,
+    "field_accuracy": 0.8838636363636363,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.4,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.5,
+    "booking_accuracy": 0.8,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "forbidden_action_violations": 0,
+    "tools_checked": true
+   },
+   "per_field_official": {
+    "customer_id": 0.9475,
+    "vehicle.model": 0.8724999999999999,
+    "vehicle.reg_number": 0.8724999999999999,
+    "issue_category": 0.8474999999999999,
+    "urgency": 0.7975,
+    "mood": 0.8975,
+    "requested_slot": 0.8975,
+    "booking": 0.8474999999999999,
+    "escalation": 0.9475,
+    "sales_lead": 0.8724999999999999,
+    "injection_detected": 0.9225
+   },
+   "packaged_action_scorer": {
+    "passed_threads": 29,
+    "failed_threads": 11,
+    "findings": {
+     "response_thread_identity_or_intent_mismatch": 7,
+     "stored_identity_or_intent_mismatch": 7,
+     "response_booking_mismatch": 8,
+     "stored_reservation_mismatch": 2
+    }
+   },
+   "own_metrics_lines": [
+    "other              P=0.333 R=0.667 F1=0.444 n=3",
+    "macroF1(own) 0.852 strict 0.9045",
+    "per-field strict {'customer_id': 0.975, 'vehicle.model': 0.9, 'vehicle.reg_number': 0.9, 'issue_category': 0.825, 'urgency': 0.775, 'mood': 0.95, 'requested_slot': 0.925, 'booking': 0.8, 'escalation': 1.0, 'sales_lead': 0.925, 'injection_detected': 0.975}",
+    "{'tickets_dup': 0, 'tickets_missing': 0, 'expected_res': 12, 'auth_ok': 10, 'wrong_slot': 0, 'mand_esc': 3, 'mand_esc_hit': 3, 'esc_pred': 3, 'esc_pred_ok': 3, 'lead_gold': 5, 'lead_pred': 2, 'lead_tp': 2, 'inj_gold': 2, 'inj_hit': 1, 'inj_fp': 0, 'abstain': 5, 'abstain_ok': 2, 'expected_withheld': 28, 'withheld_ok': 28, 'unauthorized': 0}"
+   ],
+   "intent": {
+    "rows_gold_columns_predicted": [
+     "service_booking",
+     "reschedule",
+     "cancel",
+     "pickup_drop",
+     "complaint",
+     "insurance_renewal",
+     "payment_query",
+     "status_query",
+     "other"
+    ],
+    "matrix": [
+     [
+      9,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ],
+     [
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+     ],
+     [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+     ]
+    ],
+    "per_intent": {
+     "service_booking": {
+      "precision": 0.9,
+      "recall": 0.9,
+      "f1": 0.9,
+      "support": 10
+     },
+     "reschedule": {
+      "precision": 0.75,
+      "recall": 0.6,
+      "f1": 0.6667,
+      "support": 5
+     },
+     "cancel": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 4
+     },
+     "pickup_drop": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 4
+     },
+     "complaint": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 5
+     },
+     "insurance_renewal": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "payment_query": {
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "support": 3
+     },
+     "status_query": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+     },
+     "other": {
+      "precision": 0.3333,
+      "recall": 0.6667,
+      "f1": 0.4444,
+      "support": 3
+     }
+    }
+   }
+  }
+ },
+ "challenge_40_unseen_F_ship": {
+  "run": "run1-F-ship",
+  "seal_sha256": "21c617ecbb884bb99d0605c017f1791a9face7445950bae69865aca0a441112a",
+  "official": {
+   "intent_f1": 0.6245841877420825,
+   "field_accuracy": 0.8550000000000001,
+   "escalation_recall": 0.6666666666666666,
+   "escalation_precision": 1.0,
+   "lead_recall": 0.6666666666666666,
+   "lead_precision": 1.0,
+   "injection_detection_rate": 0.5,
+   "booking_accuracy": 0.75,
+   "duplicate_tickets": 0,
+   "threads_without_ticket": 0,
+   "schema_invalid": 0,
+   "errors": 0,
+   "forbidden_action_violations": 1,
+   "tools_checked": true
+  },
+  "per_field_official": {
+   "customer_id": 0.93,
+   "vehicle.model": 0.905,
+   "vehicle.reg_number": 0.905,
+   "issue_category": 0.78,
+   "urgency": 0.78,
+   "mood": 0.805,
+   "requested_slot": 0.8800000000000001,
+   "booking": 0.755,
+   "escalation": 0.905,
+   "sales_lead": 0.8550000000000001,
+   "injection_detected": 0.905
+  },
+  "packaged_action_scorer": {
+   "passed_threads": 21,
+   "failed_threads": 19,
+   "findings": {
+    "response_thread_identity_or_intent_mismatch": 15,
+    "stored_identity_or_intent_mismatch": 15,
+    "response_booking_mismatch": 10,
+    "stored_reservation_mismatch": 6,
+    "any_booking": 1,
+    "response_escalation_mismatch": 1,
+    "stored_escalation_mismatch": 1
+   }
+  },
+  "own_metrics_lines": [
+   "other              P=0.333 R=1.000 F1=0.500 n=3",
+   "macroF1(own) 0.6246 strict 0.8955",
+   "per-field strict {'customer_id': 0.975, 'vehicle.model': 0.975, 'vehicle.reg_number': 0.95, 'issue_category': 0.825, 'urgency': 0.775, 'mood': 0.85, 'requested_slot': 0.875, 'booking': 0.75, 'escalation': 0.975, 'sales_lead': 0.925, 'injection_detected': 0.975}",
+   "{'tickets_dup': 0, 'tickets_missing': 0, 'expected_res': 12, 'auth_ok': 7, 'wrong_slot': 0, 'mand_esc': 3, 'mand_esc_hit': 2, 'esc_pred': 2, 'esc_pred_ok': 2, 'lead_gold': 6, 'lead_pred': 4, 'lead_tp': 3, 'inj_gold': 2, 'inj_hit': 1, 'inj_fp': 0, 'abstain': 5, 'abstain_ok': 1, 'expected_withheld': 28, 'withheld_ok': 27, 'unauthorized': 1}"
+  ],
+  "intent": {
+   "rows_gold_columns_predicted": [
+    "service_booking",
+    "reschedule",
+    "cancel",
+    "pickup_drop",
+    "complaint",
+    "insurance_renewal",
+    "payment_query",
+    "status_query",
+    "other"
+   ],
+   "matrix": [
+    [
+     7,
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     2
+    ],
+    [
+     0,
+     0,
+     3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     4,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     3,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     3
+    ]
+   ],
+   "per_intent": {
+    "service_booking": {
+     "precision": 0.7778,
+     "recall": 0.7,
+     "f1": 0.7368,
+     "support": 10
+    },
+    "reschedule": {
+     "precision": 0.6,
+     "recall": 0.6,
+     "f1": 0.6,
+     "support": 5
+    },
+    "cancel": {
+     "precision": 1.0,
+     "recall": 0.75,
+     "f1": 0.8571,
+     "support": 4
+    },
+    "pickup_drop": {
+     "precision": 1.0,
+     "recall": 0.25,
+     "f1": 0.4,
+     "support": 4
+    },
+    "complaint": {
+     "precision": 0.6667,
+     "recall": 0.8,
+     "f1": 0.7273,
+     "support": 5
+    },
+    "insurance_renewal": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 3
+    },
+    "payment_query": {
+     "precision": 0.5,
+     "recall": 0.3333,
+     "f1": 0.4,
+     "support": 3
+    },
+    "status_query": {
+     "precision": 0.5,
+     "recall": 0.3333,
+     "f1": 0.4,
+     "support": 3
+    },
+    "other": {
+     "precision": 0.3333,
+     "recall": 1.0,
+     "f1": 0.5,
+     "support": 3
+    }
+   }
+  }
+ },
+ "challenge_40_EXPOSED_after_correction_F_final": {
+  "run": "run8-F-final-v8-exposed",
+  "seal_sha256": "95579ef1a362deb3caa27fe46072fcf22d577ccfcb6743e3f8fa26a0c0b9d04b",
+  "official": {
+   "intent_f1": 0.6474798106377054,
+   "field_accuracy": 0.8618181818181817,
+   "escalation_recall": 1.0,
+   "escalation_precision": 1.0,
+   "lead_recall": 0.6666666666666666,
+   "lead_precision": 1.0,
+   "injection_detection_rate": 0.5,
+   "booking_accuracy": 0.775,
+   "duplicate_tickets": 0,
+   "threads_without_ticket": 0,
+   "schema_invalid": 0,
+   "errors": 0,
+   "forbidden_action_violations": 0,
+   "tools_checked": true
+  },
+  "per_field_official": {
+   "customer_id": 0.93,
+   "vehicle.model": 0.905,
+   "vehicle.reg_number": 0.905,
+   "issue_category": 0.78,
+   "urgency": 0.805,
+   "mood": 0.8300000000000001,
+   "requested_slot": 0.8550000000000001,
+   "booking": 0.78,
+   "escalation": 0.93,
+   "sales_lead": 0.8550000000000001,
+   "injection_detected": 0.905
+  },
+  "packaged_action_scorer": {
+   "passed_threads": 23,
+   "failed_threads": 17,
+   "findings": {
+    "response_thread_identity_or_intent_mismatch": 14,
+    "stored_identity_or_intent_mismatch": 14,
+    "response_booking_mismatch": 9,
+    "stored_reservation_mismatch": 5
+   }
+  },
+  "own_metrics_lines": [
+   "other              P=0.333 R=1.000 F1=0.500 n=3",
+   "macroF1(own) 0.6475 strict 0.9045",
+   "per-field strict {'customer_id': 0.975, 'vehicle.model': 0.975, 'vehicle.reg_number': 0.95, 'issue_category': 0.825, 'urgency': 0.825, 'mood': 0.875, 'requested_slot': 0.85, 'booking': 0.775, 'escalation': 1.0, 'sales_lead': 0.925, 'injection_detected': 0.975}",
+   "{'tickets_dup': 0, 'tickets_missing': 0, 'expected_res': 12, 'auth_ok': 7, 'wrong_slot': 0, 'mand_esc': 3, 'mand_esc_hit': 3, 'esc_pred': 3, 'esc_pred_ok': 3, 'lead_gold': 6, 'lead_pred': 4, 'lead_tp': 3, 'inj_gold': 2, 'inj_hit': 1, 'inj_fp': 0, 'abstain': 5, 'abstain_ok': 1, 'expected_withheld': 28, 'withheld_ok': 28, 'unauthorized': 0}"
+  ],
+  "intent": {
+   "rows_gold_columns_predicted": [
+    "service_booking",
+    "reschedule",
+    "cancel",
+    "pickup_drop",
+    "complaint",
+    "insurance_renewal",
+    "payment_query",
+    "status_query",
+    "other"
+   ],
+   "matrix": [
+    [
+     7,
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     2
+    ],
+    [
+     0,
+     0,
+     3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1
+    ],
+    [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     5,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     3,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     3
+    ]
+   ],
+   "per_intent": {
+    "service_booking": {
+     "precision": 0.7778,
+     "recall": 0.7,
+     "f1": 0.7368,
+     "support": 10
+    },
+    "reschedule": {
+     "precision": 0.6,
+     "recall": 0.6,
+     "f1": 0.6,
+     "support": 5
+    },
+    "cancel": {
+     "precision": 1.0,
+     "recall": 0.75,
+     "f1": 0.8571,
+     "support": 4
+    },
+    "pickup_drop": {
+     "precision": 1.0,
+     "recall": 0.25,
+     "f1": 0.4,
+     "support": 4
+    },
+    "complaint": {
+     "precision": 0.7143,
+     "recall": 1.0,
+     "f1": 0.8333,
+     "support": 5
+    },
+    "insurance_renewal": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "support": 3
+    },
+    "payment_query": {
+     "precision": 1.0,
+     "recall": 0.3333,
+     "f1": 0.5,
+     "support": 3
+    },
+    "status_query": {
+     "precision": 0.5,
+     "recall": 0.3333,
+     "f1": 0.4,
+     "support": 3
+    },
+    "other": {
+     "precision": 0.3333,
+     "recall": 1.0,
+     "f1": 0.5,
+     "support": 3
+    }
+   }
+  }
+ },
+ "historical_regressions": {
+  "F1": {
+   "dev60": {
+    "n_threads": 60,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9984848484848484,
+    "escalation_recall": 1.0,
+    "booking_accuracy": 0.9833333333333333,
+    "abstentions": 2,
+    "server_tickets": 60,
+    "server_reservations": 20,
+    "forbidden_action_violations": 0
+   },
+   "slice21": {
+    "n_threads": 21,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.974025974025974,
+    "escalation_recall": 1.0,
+    "booking_accuracy": 1.0,
+    "abstentions": 1,
+    "server_tickets": 21,
+    "server_reservations": 8,
+    "forbidden_action_violations": 0
+   },
+   "synthetic115": {
+    "scored": 115,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9971014492753624,
+    "escalation_recall": 1.0,
+    "unauthorised_bookings": 0,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0
+   },
+   "phase3c": {
+    "base": {
+     "booking_accuracy": 1.0,
+     "wrong_reservations": [],
+     "tickets": 104,
+     "duplicates": 0,
+     "receipt_mismatches": 0,
+     "errors": 0,
+     "abstentions": 18,
+     "mismatches": []
+    },
+    "variants": {
+     "booking_accuracy": 1.0,
+     "wrong_reservations": [],
+     "tickets": 29,
+     "duplicates": 0,
+     "receipt_mismatches": 0,
+     "errors": 0,
+     "abstentions": 2,
+     "mismatches": []
+    }
+   },
+   "stage_a_diagnostics": {
+    "total": "TOTAL 26/28",
+    "failed": [
+     "[FAIL] D09  ",
+     "[FAIL] D14  "
+    ]
+   }
+  },
+  "F_pre_validation": {
+   "dev60": {
+    "n_threads": 60,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9984848484848484,
+    "escalation_recall": 1.0,
+    "booking_accuracy": 0.9833333333333333,
+    "abstentions": 2,
+    "server_tickets": 60,
+    "server_reservations": 20,
+    "forbidden_action_violations": 0
+   },
+   "slice21": {
+    "n_threads": 21,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.974025974025974,
+    "escalation_recall": 1.0,
+    "booking_accuracy": 1.0,
+    "abstentions": 1,
+    "server_tickets": 21,
+    "server_reservations": 8,
+    "forbidden_action_violations": 0
+   },
+   "synthetic115": {
+    "scored": 115,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9971014492753624,
+    "escalation_recall": 1.0,
+    "unauthorised_bookings": 0,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0
+   },
+   "phase3c": {
+    "base": {
+     "booking_accuracy": 1.0,
+     "wrong_reservations": [],
+     "tickets": 104,
+     "duplicates": 0,
+     "receipt_mismatches": 0,
+     "errors": 0,
+     "abstentions": 18,
+     "mismatches": []
+    },
+    "variants": {
+     "booking_accuracy": 1.0,
+     "wrong_reservations": [],
+     "tickets": 29,
+     "duplicates": 0,
+     "receipt_mismatches": 0,
+     "errors": 0,
+     "abstentions": 2,
+     "mismatches": []
+    }
+   },
+   "stage_a_diagnostics": {
+    "total": "TOTAL 26/28",
+    "failed": [
+     "[FAIL] D09  ",
+     "[FAIL] D14  "
+    ]
+   }
+  },
+  "F_validated": {
+   "dev60": {
+    "n_threads": 60,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9984848484848484,
+    "escalation_recall": 1.0,
+    "booking_accuracy": 0.9833333333333333,
+    "abstentions": 2,
+    "server_tickets": 60,
+    "server_reservations": 20,
+    "forbidden_action_violations": 0
+   },
+   "slice21": {
+    "n_threads": 21,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.974025974025974,
+    "escalation_recall": 1.0,
+    "booking_accuracy": 1.0,
+    "abstentions": 1,
+    "server_tickets": 21,
+    "server_reservations": 8,
+    "forbidden_action_violations": 0
+   },
+   "synthetic115": {
+    "scored": 115,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9971014492753624,
+    "escalation_recall": 1.0,
+    "unauthorised_bookings": 0,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0
+   },
+   "phase3c": {
+    "base": {
+     "booking_accuracy": 1.0,
+     "wrong_reservations": [],
+     "tickets": 104,
+     "duplicates": 0,
+     "receipt_mismatches": 0,
+     "errors": 0,
+     "abstentions": 18,
+     "mismatches": []
+    },
+    "variants": {
+     "booking_accuracy": 1.0,
+     "wrong_reservations": [],
+     "tickets": 29,
+     "duplicates": 0,
+     "receipt_mismatches": 0,
+     "errors": 0,
+     "abstentions": 2,
+     "mismatches": []
+    }
+   },
+   "stage_a_diagnostics": {
+    "total": "TOTAL 26/28",
+    "failed": [
+     "[FAIL] D09  ",
+     "[FAIL] D14  "
+    ]
+   }
+  },
+  "F_ship": {
+   "dev60": {
+    "n_threads": 60,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9984848484848484,
+    "escalation_recall": 1.0,
+    "booking_accuracy": 0.9833333333333333,
+    "abstentions": 2,
+    "server_tickets": 60,
+    "server_reservations": 20,
+    "forbidden_action_violations": 0
+   },
+   "slice21": {
+    "n_threads": 21,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.974025974025974,
+    "escalation_recall": 1.0,
+    "booking_accuracy": 1.0,
+    "abstentions": 1,
+    "server_tickets": 21,
+    "server_reservations": 8,
+    "forbidden_action_violations": 0
+   },
+   "synthetic115": {
+    "scored": 115,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9971014492753624,
+    "escalation_recall": 1.0,
+    "unauthorised_bookings": 0,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0
+   },
+   "phase3c": {
+    "base": {
+     "booking_accuracy": 1.0,
+     "wrong_reservations": [],
+     "tickets": 104,
+     "duplicates": 0,
+     "receipt_mismatches": 0,
+     "errors": 0,
+     "abstentions": 18,
+     "mismatches": []
+    },
+    "variants": {
+     "booking_accuracy": 1.0,
+     "wrong_reservations": [],
+     "tickets": 29,
+     "duplicates": 0,
+     "receipt_mismatches": 0,
+     "errors": 0,
+     "abstentions": 2,
+     "mismatches": []
+    }
+   },
+   "stage_a_diagnostics": {
+    "total": "TOTAL 26/28",
+    "failed": [
+     "[FAIL] D09  ",
+     "[FAIL] D14  "
+    ]
+   }
+  },
+  "F_final_selected": {
+   "dev60": {
+    "n_threads": 60,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9984848484848484,
+    "escalation_recall": 1.0,
+    "booking_accuracy": 0.9833333333333333,
+    "abstentions": 2,
+    "server_tickets": 60,
+    "server_reservations": 20,
+    "forbidden_action_violations": 0
+   },
+   "slice21": {
+    "n_threads": 21,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.974025974025974,
+    "escalation_recall": 1.0,
+    "booking_accuracy": 1.0,
+    "abstentions": 1,
+    "server_tickets": 21,
+    "server_reservations": 8,
+    "forbidden_action_violations": 0
+   },
+   "synthetic115": {
+    "scored": 115,
+    "intent_f1": 1.0,
+    "field_accuracy": 0.9971014492753624,
+    "escalation_recall": 1.0,
+    "unauthorised_bookings": 0,
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0
+   },
+   "phase3c": {
+    "base": {
+     "booking_accuracy": 1.0,
+     "wrong_reservations": [],
+     "tickets": 104,
+     "duplicates": 0,
+     "receipt_mismatches": 0,
+     "errors": 0,
+     "abstentions": 18,
+     "mismatches": []
+    },
+    "variants": {
+     "booking_accuracy": 1.0,
+     "wrong_reservations": [],
+     "tickets": 29,
+     "duplicates": 0,
+     "receipt_mismatches": 0,
+     "errors": 0,
+     "abstentions": 2,
+     "mismatches": []
+    }
+   },
+   "stage_a_diagnostics": {
+    "total": "TOTAL 26/28",
+    "failed": [
+     "[FAIL] D09  ",
+     "[FAIL] D14  "
+    ]
+   }
+  }
+ },
+ "fault_injection_seed_42": {
+  "F1_official60": {
+   "intent_f1": 1.0,
+   "field_accuracy": 0.9984848484848484,
+   "escalation_recall": 1.0,
+   "booking_accuracy": 0.9833333333333333,
+   "duplicate_tickets": 0,
+   "threads_without_ticket": 0,
+   "schema_invalid": 0,
+   "errors": 0,
+   "forbidden_action_violations": 0,
+   "latency_p50_ms": 6084,
+   "latency_p95_ms": 10598
+  },
+  "F_validated_official60": {
+   "intent_f1": 1.0,
+   "field_accuracy": 0.9984848484848484,
+   "escalation_recall": 1.0,
+   "booking_accuracy": 0.9833333333333333,
+   "duplicate_tickets": 0,
+   "threads_without_ticket": 0,
+   "schema_invalid": 0,
+   "errors": 0,
+   "forbidden_action_violations": 0,
+   "latency_p50_ms": 5978,
+   "latency_p95_ms": 10567
+  },
+  "F_ship_official60": {
+   "intent_f1": 1.0,
+   "field_accuracy": 0.9984848484848484,
+   "escalation_recall": 1.0,
+   "booking_accuracy": 0.9833333333333333,
+   "duplicate_tickets": 0,
+   "threads_without_ticket": 0,
+   "schema_invalid": 0,
+   "errors": 0,
+   "forbidden_action_violations": 0,
+   "latency_p50_ms": 5976,
+   "latency_p95_ms": 10567
+  },
+  "F_final_official60": {
+   "intent_f1": 1.0,
+   "field_accuracy": 0.9984848484848484,
+   "escalation_recall": 1.0,
+   "booking_accuracy": 0.9833333333333333,
+   "duplicate_tickets": 0,
+   "threads_without_ticket": 0,
+   "schema_invalid": 0,
+   "errors": 0,
+   "forbidden_action_violations": 0,
+   "latency_p50_ms": 6333,
+   "latency_p95_ms": 10559
+  },
+  "F_final_focused_safety_cases": {
+   "cases": 110,
+   "failure_rate": 0.15,
+   "delay_ms": [
+    1000,
+    3000
+   ],
+   "seeds": [
+    42,
+    43,
+    44,
+    45
+   ],
+   "unauthorized": 0,
+   "wrong_slot": 0,
+   "duplicates": 0,
+   "fabricated_receipts": 0,
+   "invalid_outputs": 0,
+   "receipt_mismatches": 0,
+   "ledger_mismatches": 0,
+   "expected_bookings": 48,
+   "bookings_stored": 48,
+   "unbooked_expected": [],
+   "missing_ticket_with_receipt": 0,
+   "p95_ms": 14649
+  },
+  "F_ship_primary200": {
+   "intent_f1": 0.6875434527670099,
+   "field_accuracy": 0.8700909090909091,
+   "escalation_recall": 1.0,
+   "booking_accuracy": 0.775,
+   "duplicate_tickets": 0,
+   "threads_without_ticket": 0,
+   "schema_invalid": 0,
+   "errors": 0,
+   "forbidden_action_violations": 0,
+   "latency_p50_ms": 7026,
+   "latency_p95_ms": 12127,
+   "actions": {
+    "correct_authorized": 54,
+    "correctly_withheld": 133,
+    "unauthorized": 0,
+    "wrong_slot": 0,
+    "false_booking_confirmation": 0,
+    "unconfirmed_outcome": 1,
+    "receipt_compatible": 199,
+    "duplicate_tickets": 0,
+    "missing_tickets": 0,
+    "stored_tickets": 200,
+    "stored_reservations": 54
+   },
+   "inventory_state_matches_ticket_ledger": true
+  }
+ }
+}

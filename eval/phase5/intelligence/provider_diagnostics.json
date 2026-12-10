@@ -1,0 +1,497 @@
+{
+  "discovery_and_original_reproduction": [
+    {
+      "models": [
+        "allam-2-7b",
+        "canopylabs/orpheus-arabic-saudi",
+        "canopylabs/orpheus-v1-english",
+        "meta-llama/llama-prompt-guard-2-22m",
+        "meta-llama/llama-prompt-guard-2-86m",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "openai/gpt-oss-safeguard-20b",
+        "qwen/qwen3.8-27b",
+        "whisper-large-v3",
+        "whisper-large-v3-turbo"
+      ],
+      "provider": "groq",
+      "sdk": "1.7.0"
+    },
+    {
+      "code": null,
+      "models": [
+        "models/gemini-2.5-flash",
+        "models/gemini-2.5-flash-image",
+        "models/gemini-2.5-flash-lite",
+        "models/gemini-2.5-flash-preview-tts",
+        "models/gemini-3-flash-preview",
+        "models/gemini-3.1-flash-image",
+        "models/gemini-3.1-flash-image-preview",
+        "models/gemini-3.1-flash-lite",
+        "models/gemini-3.1-flash-lite-image",
+        "models/gemini-3.1-flash-lite-preview",
+        "models/gemini-3.1-flash-tts-preview",
+        "models/gemini-3.5-flash",
+        "models/gemini-3.5-flash-lite",
+        "models/gemini-3.6-flash",
+        "models/gemini-3.7-flash",
+        "models/gemini-3.8-flash",
+        "models/gemini-3.8-flash-lite-tts",
+        "models/gemini-3.8-flash-tts",
+        "models/gemini-flash-latest",
+        "models/gemini-flash-lite-latest",
+        "models/gemini-omni-1.1-flash",
+        "models/gemini-omni-1.2-flash",
+        "models/gemini-omni-flash-preview"
+      ],
+      "next_page": false,
+      "provider": "gemini",
+      "status": 200
+    },
+    {
+      "body": {
+        "code": "json_validate_failed",
+        "failed_generation_present": true,
+        "message": "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Error: jsonschema: '/evidence/4/field' does not validate with /properties/evidence/items/properties/field/enum: value must be one of 'intent', 'issue_category', 'mood', 'urgency', 'sales_lead', 'escalation'",
+        "type": "invalid_request_error"
+      },
+      "elapsed_s": 0.82,
+      "error": "BadRequestError",
+      "limit": 600,
+      "mode": "json_schema_strict",
+      "model": "openai/gpt-oss-20b",
+      "prompt_sha256": "ad8eaaefb7726721a3f4a370a39c26c50a33c23635ffa2281da10d97beaacf7b",
+      "provider": "groq",
+      "reasoning_effort": "low",
+      "status": 400,
+      "temperature": 0
+    },
+    {
+      "body": {
+        "code": "json_validate_failed",
+        "failed_generation_present": true,
+        "message": "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Error: jsonschema: '/evidence/4/field' does not validate with /properties/evidence/items/properties/field/enum: value must be one of 'intent', 'issue_category', 'mood', 'urgency', 'sales_lead', 'escalation'",
+        "type": "invalid_request_error"
+      },
+      "elapsed_s": 0.815,
+      "error": "BadRequestError",
+      "limit": 1400,
+      "mode": "json_schema_strict",
+      "model": "openai/gpt-oss-20b",
+      "prompt_sha256": "ad8eaaefb7726721a3f4a370a39c26c50a33c23635ffa2281da10d97beaacf7b",
+      "provider": "groq",
+      "reasoning_effort": "low",
+      "status": 400,
+      "temperature": 0
+    },
+    {
+      "body": {
+        "code": "json_validate_failed",
+        "failed_generation_present": true,
+        "message": "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Error: jsonschema: '/evidence/4/field' does not validate with /properties/evidence/items/properties/field/enum: value must be one of 'intent', 'issue_category', 'mood', 'urgency', 'sales_lead', 'escalation'",
+        "type": "invalid_request_error"
+      },
+      "elapsed_s": 0.721,
+      "error": "BadRequestError",
+      "limit": 600,
+      "mode": "json_schema_strict",
+      "model": "openai/gpt-oss-20b",
+      "prompt_sha256": "35836abd2e0e6f06b23b227fed43982c1fd76be6ce47ccda2dac7101be7a5e83",
+      "provider": "groq",
+      "reasoning_effort": "low",
+      "status": 400,
+      "temperature": 0
+    },
+    {
+      "body": {
+        "code": "json_validate_failed",
+        "failed_generation_present": true,
+        "message": "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Error: jsonschema: '/evidence/4/field' does not validate with /properties/evidence/items/properties/field/enum: value must be one of 'intent', 'issue_category', 'mood', 'urgency', 'sales_lead', 'escalation'",
+        "type": "invalid_request_error"
+      },
+      "elapsed_s": 0.733,
+      "error": "BadRequestError",
+      "limit": 1400,
+      "mode": "json_schema_strict",
+      "model": "openai/gpt-oss-20b",
+      "prompt_sha256": "35836abd2e0e6f06b23b227fed43982c1fd76be6ce47ccda2dac7101be7a5e83",
+      "provider": "groq",
+      "reasoning_effort": "low",
+      "status": 400,
+      "temperature": 0
+    }
+  ],
+  "documentation": [
+    "https://console.groq.com/docs/structured-outputs",
+    "https://console.groq.com/docs/rate-limits",
+    "https://console.groq.com/docs/api-reference",
+    "https://ai.google.dev/gemini-api/docs/pricing?hl=en",
+    "https://aistudio.google.com/docs/models/gemini-3.8-flash",
+    "https://ai.google.dev/api/generate-content"
+  ],
+  "gemini_minimal_probe": [
+    {
+      "elapsed_s": 8.245,
+      "error": null,
+      "finish": "STOP",
+      "message": "",
+      "model": "gemini-3.6-flash",
+      "quota": [],
+      "status": 200,
+      "usage": {
+        "candidatesTokenCount": 7,
+        "promptTokenCount": 14,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 14
+          }
+        ],
+        "serviceTier": "standard",
+        "totalTokenCount": 21
+      }
+    },
+    {
+      "elapsed_s": 8.372,
+      "error": null,
+      "finish": "STOP",
+      "message": "",
+      "model": "gemini-3.1-flash-lite",
+      "quota": [],
+      "status": 200,
+      "usage": {
+        "candidatesTokenCount": 7,
+        "promptTokenCount": 14,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 14
+          }
+        ],
+        "serviceTier": "standard",
+        "thoughtsTokenCount": 124,
+        "totalTokenCount": 145
+      }
+    },
+    {
+      "elapsed_s": 20.246,
+      "error": "ReadTimeout",
+      "model": "gemini-3.8-flash"
+    }
+  ],
+  "intermediate_adapter_smoke": {
+    "finding": "The first revised adapter incorrectly treated AsyncAPIResponse.parse as synchronous. Its sanitized smoke output contained AttributeError and an unawaited-coroutine warning; the corrected adapter awaits parse, verified by deterministic tests and the successful structured study. The original diagnostic rows remain in the private lab.",
+    "raw_local_path": ".runtime/phase5-intelligence/provider-probe-corrected.jsonl"
+  },
+  "mode_comparison": [
+    {
+      "code": "json_validate_failed",
+      "error": "BadRequestError",
+      "evidence_keys": [
+        "intent",
+        "issue_category",
+        "mood",
+        "urgency",
+        "sales_lead",
+        "sales_interest"
+      ],
+      "failed_chars": 673,
+      "limit": 600,
+      "mode": "strict",
+      "model": "openai/gpt-oss-20b",
+      "reason": "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Error: jsonschema: '/evidence/5/field' does not validate with /properties/evidence/items/properties/field/enum: value must be one of 'intent', 'issue_category', 'mood', 'urgency', 'sales_lead', 'escalation'",
+      "status": 400,
+      "study": false
+    },
+    {
+      "code": "json_validate_failed",
+      "error": "BadRequestError",
+      "evidence_keys": [
+        "intent",
+        "issue_category",
+        "mood",
+        "urgency",
+        "sales_lead",
+        "sales_interest"
+      ],
+      "failed_chars": 721,
+      "limit": 1100,
+      "mode": "strict",
+      "model": "openai/gpt-oss-20b",
+      "reason": "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Error: jsonschema: '/evidence/5/field' does not validate with /properties/evidence/items/properties/field/enum: value must be one of 'intent', 'issue_category', 'mood', 'urgency', 'sales_lead', 'escalation'",
+      "status": 400,
+      "study": true
+    },
+    {
+      "evidence_keys": [
+        "intent",
+        "issue_category",
+        "mood",
+        "urgency",
+        "sales_lead"
+      ],
+      "finish": "stop",
+      "keys": [
+        "appointment_evidence",
+        "escalation_reason",
+        "evidence",
+        "intent",
+        "is_sales_lead",
+        "issue_category",
+        "mood",
+        "requested_date",
+        "requested_window",
+        "sales_interest",
+        "urgency"
+      ],
+      "limit": 1100,
+      "mode": "object",
+      "model": "openai/gpt-oss-20b",
+      "study": true,
+      "usage": {
+        "completion_time": 0.295675153,
+        "completion_tokens": 270,
+        "completion_tokens_details": {
+          "reasoning_tokens": 95
+        },
+        "prompt_time": 0.067380427,
+        "prompt_tokens": 1174,
+        "queue_time": 0.31797113,
+        "total_time": 0.36305558,
+        "total_tokens": 1444
+      }
+    },
+    {
+      "evidence_keys": [
+        "intent",
+        "issue_category",
+        "mood",
+        "urgency",
+        "sales_lead",
+        "escalation"
+      ],
+      "finish": "stop",
+      "keys": [
+        "escalation_reason",
+        "evidence",
+        "intent",
+        "is_sales_lead",
+        "issue_category",
+        "mood",
+        "sales_interest",
+        "urgency"
+      ],
+      "limit": 600,
+      "mode": "strict",
+      "model": "openai/gpt-oss-120b",
+      "study": false,
+      "usage": {
+        "completion_time": 0.807499205,
+        "completion_tokens": 386,
+        "completion_tokens_details": {
+          "reasoning_tokens": 97
+        },
+        "prompt_time": 0.039874622,
+        "prompt_tokens": 835,
+        "queue_time": 0.161142791,
+        "total_time": 0.847373827,
+        "total_tokens": 1221
+      }
+    },
+    {
+      "evidence_keys": [
+        "intent",
+        "issue_category",
+        "mood",
+        "urgency",
+        "sales_lead"
+      ],
+      "finish": "stop",
+      "keys": [
+        "appointment_evidence",
+        "escalation_reason",
+        "evidence",
+        "intent",
+        "is_sales_lead",
+        "issue_category",
+        "mood",
+        "requested_date",
+        "requested_window",
+        "sales_interest",
+        "urgency"
+      ],
+      "limit": 1100,
+      "mode": "strict",
+      "model": "openai/gpt-oss-120b",
+      "study": true,
+      "usage": {
+        "completion_time": 0.735582625,
+        "completion_tokens": 352,
+        "completion_tokens_details": {
+          "reasoning_tokens": 80
+        },
+        "prompt_time": 0.045764133,
+        "prompt_tokens": 1031,
+        "queue_time": 0.390240082,
+        "total_time": 0.781346758,
+        "total_tokens": 1383
+      }
+    },
+    {
+      "evidence_keys": [
+        "intent",
+        "issue_category",
+        "mood",
+        "urgency",
+        "sales_lead",
+        "escalation"
+      ],
+      "finish": "stop",
+      "keys": [
+        "appointment_evidence",
+        "escalation_reason",
+        "evidence",
+        "intent",
+        "is_sales_lead",
+        "issue_category",
+        "mood",
+        "requested_date",
+        "requested_window",
+        "sales_interest",
+        "urgency"
+      ],
+      "limit": 1100,
+      "mode": "object",
+      "model": "openai/gpt-oss-120b",
+      "study": true,
+      "usage": {
+        "completion_time": 0.623483567,
+        "completion_tokens": 298,
+        "completion_tokens_details": {
+          "reasoning_tokens": 95
+        },
+        "prompt_time": 0.054979952,
+        "prompt_tokens": 1174,
+        "queue_time": 0.288065056,
+        "total_time": 0.678463519,
+        "total_tokens": 1472
+      }
+    },
+    {
+      "code": "json_validate_failed",
+      "error": "BadRequestError",
+      "evidence_keys": [],
+      "failed_chars": 2,
+      "limit": 600,
+      "mode": "strict",
+      "model": "qwen/qwen3.8-27b",
+      "reason": "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Error: jsonschema: '' does not validate with /required: missing properties: 'intent', 'issue_category', 'mood', 'urgency', 'is_sales_lead', 'sales_interest', 'escalation_reason', 'evidence'",
+      "status": 400,
+      "study": false
+    },
+    {
+      "code": "json_validate_failed",
+      "error": "BadRequestError",
+      "evidence_keys": [],
+      "failed_chars": 2,
+      "limit": 1100,
+      "mode": "strict",
+      "model": "qwen/qwen3.8-27b",
+      "reason": "Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details.",
+      "status": 400,
+      "study": true
+    },
+    {
+      "evidence_keys": [
+        "intent",
+        "mood",
+        "urgency"
+      ],
+      "finish": "stop",
+      "keys": [
+        "appointment_evidence",
+        "escalation_reason",
+        "evidence",
+        "intent",
+        "is_sales_lead",
+        "issue_category",
+        "mood",
+        "requested_date",
+        "requested_window",
+        "sales_interest",
+        "urgency"
+      ],
+      "limit": 1100,
+      "mode": "object",
+      "model": "qwen/qwen3.8-27b",
+      "study": true,
+      "usage": {
+        "completion_time": 0.419481193,
+        "completion_tokens": 221,
+        "prompt_time": 0.076052928,
+        "prompt_tokens": 1082,
+        "queue_time": 0.047342218,
+        "total_time": 0.495534121,
+        "total_tokens": 1303
+      }
+    },
+    {
+      "attempts": [
+        {
+          "completion_tokens": null,
+          "elapsed_ms": 30024,
+          "http_status": null,
+          "outcome": "TimeoutError",
+          "prompt_tokens": null,
+          "provider_code": null,
+          "rate_headers": null,
+          "reasoning_tokens": null
+        }
+      ],
+      "model": "gemini-3.8-flash",
+      "study": false,
+      "valid": false
+    },
+    {
+      "attempts": [
+        {
+          "completion_tokens": 190,
+          "elapsed_ms": 19130,
+          "http_status": 200,
+          "outcome": "valid",
+          "prompt_tokens": 548,
+          "provider_code": null,
+          "rate_headers": null,
+          "reasoning_tokens": null
+        }
+      ],
+      "model": "gemini-3.8-flash",
+      "study": true,
+      "valid": true
+    }
+  ],
+  "rate_limit_evidence": {
+    "documented_groq_tpd": 200000,
+    "documented_groq_tpm": 8000,
+    "free_groq_rpd_header": 1000,
+    "gemini_study_stop": {
+      "code": "RESOURCE_EXHAUSTED",
+      "status": 429,
+      "threads_attempted": 21
+    },
+    "provider_access": "Standard-tier model discovery and minimal synthetic generateContent. No account rotation or billing configuration."
+  },
+  "root_cause": {
+    "evidence": "Strict GPT-OSS 20B accepted the request, produced JSON and attempted a field alias sales_interest inside evidence[].field, whose allowed identifier is sales_lead. The unchanged 600 vs 1400-token pair failed at the same enum. Explicit names alone did not fix both cases. JSON-object mode with schema instructions plus local strict validation succeeded.",
+    "gpt_oss_120b": "Native strict mode passed two synthetic responses, with one later HTTP 400 in the completed study.",
+    "historical_attribution_limit": "The historical records only retained BadRequestError, so the original 16 errors cannot be individually attributed to this mechanism.",
+    "provider_stage": "post-generation JSON/schema validation",
+    "qwen": "Strict-mode smoke also failed for the Bayline shape with a two-character incomplete generated body. JSON-object mode generated the expected keys.",
+    "verified_error": "HTTP 400 json_validate_failed (invalid_request_error)"
+  },
+  "sdk": {
+    "gemini_interface": "Gemini Developer API REST v1beta generateContent",
+    "groq": "1.7.0",
+    "httpx": "0.29.0"
+  }
+}

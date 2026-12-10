@@ -15,7 +15,11 @@ from agent.extraction.fields import BOOKING_INTENTS
 class Uncertainty(StrEnum):
     """Named reasons a ticket is not fully settled; the action-critical ones abstain."""
 
-    INCOMPLETE_SLOT = "INCOMPLETE_SLOT"
+    # Two different things used to share one name. "No slot is outstanding from our side" is a
+    # conclusion, and the ticket already carries it as booking.status = awaiting_customer;
+    # "a time was put in play and we could not pin it down" is a failure a human must settle.
+    SLOT_NOT_YET_REQUESTED = "SLOT_NOT_YET_REQUESTED"
+    SLOT_UNDETERMINED = "SLOT_UNDETERMINED"
     UNVERIFIED_CONSENT = "UNVERIFIED_CONSENT"
     AMBIGUOUS_CONSENT = "AMBIGUOUS_CONSENT"
     UNRESOLVED_DATE = "UNRESOLVED_DATE"
@@ -28,6 +32,8 @@ class Uncertainty(StrEnum):
     UNSUPPORTED_PROPOSAL = "UNSUPPORTED_PROPOSAL"
     UNREADABLE_TRANSCRIPT = "UNREADABLE_TRANSCRIPT"
     AMBIGUOUS_MESSAGE_IDS = "AMBIGUOUS_MESSAGE_IDS"
+    # A requested reservation was held because the lookups could not settle who the customer is.
+    UNRESOLVED_IDENTITY = "UNRESOLVED_IDENTITY"
 
 
 # Uncertainty that changes what a human must do before the case is safe to act on. Competing
@@ -35,15 +41,18 @@ class Uncertainty(StrEnum):
 # and abstaining would discard an answer we do have.
 ACTION_CRITICAL = frozenset(
     {
-        Uncertainty.INCOMPLETE_SLOT,
+        Uncertainty.SLOT_UNDETERMINED,
         Uncertainty.UNVERIFIED_CONSENT,
         Uncertainty.AMBIGUOUS_CONSENT,
         Uncertainty.UNRESOLVED_DATE,
         Uncertainty.CONFLICTING_IDENTITY,
         Uncertainty.UNCONFIRMED_WRITE,
         Uncertainty.AMBIGUOUS_MESSAGE_IDS,
+        Uncertainty.UNRESOLVED_IDENTITY,
     }
 )
+
+IDENTITY_HOLD = "customer identity is not verified"
 
 
 @dataclass(frozen=True)
@@ -71,8 +80,8 @@ def plan_booking(intent: str, slot: SlotState, *, identity_conflict: bool = Fals
     if slot.reference_date is not None and slot.date < slot.reference_date:
         return BookingPlan(requested, False, "awaiting_customer", "requested date has passed")
     if identity_conflict:
-        # Two lookups name different customers: preserve the ask, hold the reservation.
-        return BookingPlan(requested, False, "awaiting_customer", "identity evidence conflicts")
+        # Conflicting or unsettled identity: preserve the ask, hold the reservation.
+        return BookingPlan(requested, False, "awaiting_customer", IDENTITY_HOLD)
     return BookingPlan(requested, True, "booked", f"consent: {slot.consent}")
 
 
@@ -109,13 +118,51 @@ def assess(
     if lookup_unverified:
         reasons.add(Uncertainty.UNVERIFIED_LOOKUP)
     if plan.status == "awaiting_customer" and plan.requested is None:
-        if slot.consent is ConsentState.CONFLICTED:
-            reasons.add(Uncertainty.AMBIGUOUS_CONSENT)
-        elif slot.consent is ConsentState.MENTIONED_ONLY:
-            reasons.add(Uncertainty.UNVERIFIED_CONSENT)
-        else:
-            reasons.add(Uncertainty.INCOMPLETE_SLOT)
+        reasons.add(_unsettled_slot(slot))
     return frozenset(reasons)
+
+
+# The consent machine reached a named outcome in which no slot is outstanding from our side: the
+# customer turned the only candidate day down, or said they would come back with the answer.
+# Both are conclusions the ticket already reports as booking.status = awaiting_customer.
+_SETTLED_WITHOUT_SLOT = frozenset({ConsentState.REJECTED, ConsentState.DEFERRED})
+# Nobody has raised a day at all, or scheduling was asked for in the abstract.
+_NOTHING_PINNED = frozenset({ConsentState.NONE, ConsentState.INCOMPLETE})
+
+
+def _unsettled_slot(slot: SlotState) -> Uncertainty:
+    """Name why there is no requested slot: because none was asked for, or because we failed."""
+    if slot.consent is ConsentState.CONFLICTED:
+        return Uncertainty.AMBIGUOUS_CONSENT
+    if slot.consent is ConsentState.MENTIONED_ONLY:
+        return Uncertainty.UNVERIFIED_CONSENT
+    if slot.consent is ConsentState.DEALER_PROPOSED:
+        # Our own offer is outstanding. Somebody has to chase the customer; that is a human task.
+        return Uncertainty.SLOT_UNDETERMINED
+    if slot.consent in _SETTLED_WITHOUT_SLOT:
+        return Uncertainty.SLOT_NOT_YET_REQUESTED
+    if slot.consent in _NOTHING_PINNED and not slot.temporal_named:
+        return Uncertainty.SLOT_NOT_YET_REQUESTED
+    # Scheduling was asked for, a time was put in play, and none of it survived into a slot.
+    # That is our failure to resolve the request, not a fact about the request.
+    return Uncertainty.SLOT_UNDETERMINED
+
+
+def booking_reason(ticket: Ticket, plan: BookingPlan, write_unknown: bool, notes: list[str]) -> str:
+    """One code for the advisor's next step: what was stored, or why nothing was reserved."""
+    if write_unknown or ticket.booking.ticket_id is None:
+        return "write_unconfirmed"  # reconcile first: the write may have committed
+    if ticket.booking.status == "booked":
+        return "reserved"
+    if ticket.booking.status == "not_needed":
+        return "open_ticket"
+    if plan.reason == IDENTITY_HOLD or any("identity unresolved" in note for note in notes):
+        return "identity_unverified"
+    if plan.may_reserve:
+        return "availability_unverified" if "availability unverified" in notes else "slot_unavailable"
+    if plan.reason == "requested date has passed":
+        return "date_passed"
+    return "time_missing" if plan.requested is None else "consent_missing"
 
 
 def should_abstain(reasons: frozenset[str]) -> bool:

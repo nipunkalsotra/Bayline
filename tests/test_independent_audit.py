@@ -227,9 +227,11 @@ async def test_deferral_for_a_different_car_leaves_the_identified_request_active
     assert tools_state.TICKETS[0]["slot_id"] == "S0119A"
 
 
+# Candidate F: an unanswered customer lookup leaves identity unsettled, so the final write still
+# happens exactly once but carries no reservation (it was the P0 null-customer booking pattern).
 @pytest.mark.parametrize(
     ("route", "expected_slot"),
-    [("/customer_lookup", "S0118M"), ("/slot_availability", None)],
+    [("/customer_lookup", None), ("/slot_availability", None)],
 )
 async def test_read_timeout_keeps_the_final_write_and_never_invents_a_slot(
     agent, settings, tools_state, transport, route, expected_slot
@@ -248,5 +250,6 @@ async def test_read_timeout_keeps_the_final_write_and_never_invents_a_slot(
     response = await agent.post("/process", json=body)
     assert response.status_code == 200
     assert response.json()["booking"]["slot_id"] == expected_slot
+    assert response.json()["requested_slot"] == {"date": "2027-01-18", "window": "morning"}
     assert len(tools_state.TICKETS) == 1
     assert tools_state.TICKETS[0]["slot_id"] == expected_slot

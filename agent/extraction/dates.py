@@ -101,6 +101,10 @@ MONTH_DAY_RE = re.compile(
 NUMERIC_DMY_RE = re.compile(r"\b(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{2,4}))?\b")
 ORDINAL_DOM_RE = re.compile(r"\b(\d{1,2})\s*(?:st|nd|rd|th)\b")
 MARKED_DOM_RE = re.compile(r"\b(\d{1,2})\s*(?:ko\b|tareekh|tarikh|tarik|को|तारीख|तारिख)")
+WEEKDAY_DOM_RE = re.compile(
+    rf"(?<!\w)(?:{'|'.join(sorted(WEEKDAYS, key=len, reverse=True))})\s+(\d{{1,2}})"
+    r"(?!\d|\s*(?:[:.]\d|[ap]\.?m\b|baje\b|बजे|o'?clock\b))"
+)
 # [^\W\d_] drops Devanagari vowel signs, so the class is spelled out instead.
 WORD_DOM_RE = re.compile(r"([\u0900-\u097fA-Za-z]+)\s*(?:ko\b|tareekh|tarikh|tarik|को|तारीख|तारिख)")
 # English ordinal words name a day of the month on their own: "book it on the fifteenth".
@@ -187,7 +191,12 @@ def _safe_date(year: int, month: int, day: int) -> Date | None:
 
 
 def date_hits(
-    clause: Clause, spans: tuple[Span, ...], today: Date, *, allow_bare: bool = False
+    clause: Clause,
+    spans: tuple[Span, ...],
+    today: Date,
+    *,
+    allow_bare: bool = False,
+    include_today_weekday: bool = False,
 ) -> list[DateHit]:
     """Every date the clause could be naming, in increasing explicitness then position.
 
@@ -236,10 +245,11 @@ def date_hits(
         else:
             year = today.year + (month < today.month)
         add(4, match.start(), match.end(), lambda _b, y=year, m=month, d=day: _safe_date(y, m, d))
-    for pattern in (ORDINAL_DOM_RE, MARKED_DOM_RE):
+    for pattern in (ORDINAL_DOM_RE, MARKED_DOM_RE, WEEKDAY_DOM_RE):
         for match in pattern.finditer(text):
             day = int(match.group(1))
-            add(3, match.start(), match.end(), lambda b, d=day: _day_of_month(d, today, backwards=b))
+            start = match.start(1) if pattern is WEEKDAY_DOM_RE else match.start()
+            add(3, start, match.end(), lambda b, d=day: _day_of_month(d, today, backwards=b))
     for pattern in (WORD_DOM_RE, WORD_ORDINAL_RE):
         for match in pattern.finditer(text):
             day = word_number(match.group(1))
@@ -252,12 +262,20 @@ def date_hits(
             add(2, match.start(), match.end(), lambda b, n=step: today + timedelta(days=-n if b else n))
         elif word in WEEKDAYS:
             weekday = WEEKDAYS[word]
-            add(
-                1,
-                match.start(),
-                match.end(),
-                lambda b, w=weekday: previous_weekday(today, w) if b else next_weekday(today, w),
-            )
+            if include_today_weekday and weekday == today.weekday() and not NEXT_RE.search(text):
+                add(
+                    1,
+                    match.start(),
+                    match.end(),
+                    lambda b, w=weekday: previous_weekday(today, w) if b else today,
+                )
+            else:
+                add(
+                    1,
+                    match.start(),
+                    match.end(),
+                    lambda b, w=weekday: previous_weekday(today, w) if b else next_weekday(today, w),
+                )
     if allow_bare:
         for match in BARE_NUM_RE.finditer(text):
             day = int(match.group(1))

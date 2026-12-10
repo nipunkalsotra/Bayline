@@ -121,7 +121,7 @@ export function Conversation({ detail, loading, error, retry, highlight, clearHi
                 {message.type !== 'text' && <small className={styles.messageType}>
                   {message.type === 'forwarded' ? 'Forwarded message' : 'Voice transcript'}
                 </small>}
-                <p className={styles.messageText} dir="auto">{span ? <>{message.text.slice(0, span.start)}
+                <p className={styles.messageText} dir="auto" lang={scriptLanguage(message.text)}>{span ? <>{message.text.slice(0, span.start)}
                   <mark ref={marked}>{message.text.slice(span.start, span.end)}</mark>
                   {message.text.slice(span.end)}</> : message.text}</p>
               </article>
@@ -140,4 +140,12 @@ export function Conversation({ detail, loading, error, retry, highlight, clearHi
       <button type="button" className={styles.summaryButton} onClick={details}>Review details <ArrowRight size={15} aria-hidden="true" /></button>
     </footer>
   </main>
+}
+
+// Language metadata only where the script identifies it reliably: mostly Devanagari letters is
+// Hindi. Latin-script text may be English or Hinglish, so it keeps the page language.
+function scriptLanguage(text: string) {
+  const devanagari = text.match(/\p{Script=Devanagari}/gu)?.length ?? 0
+  const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0
+  return devanagari > latin ? 'hi' : undefined
 }

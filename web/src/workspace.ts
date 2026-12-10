@@ -20,6 +20,8 @@ export type Turn = {
 }
 type Vehicle = { model: string | null; reg_number: string | null }
 type BookingStatus = 'booked' | 'awaiting_customer' | 'not_needed'
+export type BookingReason = 'reserved' | 'open_ticket' | 'write_unconfirmed' | 'slot_unavailable'
+  | 'availability_unverified' | 'identity_unverified' | 'time_missing' | 'consent_missing' | 'date_passed'
 export type Destination = 'manager' | 'sales'
 export type CaseSummary = {
   id: string
@@ -34,6 +36,7 @@ export type CaseSummary = {
   verified_lead: boolean
   needs_review: boolean
   booking_status: BookingStatus
+  booking_reason?: BookingReason | null
   receipt_state: 'confirmed' | 'unconfirmed'
   receipt_id: string | null
   manager_handoff: boolean

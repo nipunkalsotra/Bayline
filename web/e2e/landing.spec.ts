@@ -49,7 +49,12 @@ test('renders the approved sections and responsive hero without local asset erro
     expect(primary.x + primary.width <= secondary.x || primary.y + primary.height <= secondary.y).toBe(true)
     expect(secondary.x + secondary.width).toBeLessThanOrEqual(width)
     if (width <= 900) expect(primary.y + primary.height).toBeLessThanOrEqual((await car.boundingBox())!.y + 6)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    // No horizontal overflow. A classic (headed) scrollbar narrows the visible area, so compare
+    // against clientWidth rather than the window width.
+    expect(await page.evaluate(() => {
+      const root = document.documentElement
+      return root.scrollWidth <= root.clientWidth && root.clientWidth <= innerWidth
+    })).toBe(true)
   }
   const floor = page.getByRole('img', { name: /SUV parked beside a lift/ })
   await floor.scrollIntoViewIfNeeded()

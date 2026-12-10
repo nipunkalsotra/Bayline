@@ -107,7 +107,10 @@ class WorkspaceRunner:
                 "verified_lead": any(item.field == "sales_lead" for item in evidence),
                 "needs_review": ticket.escalation.escalate or ticket.needs_human,
                 "booking_status": ticket.booking.status,
-                "receipt_state": "confirmed" if receipt else "unconfirmed",
+                "booking_reason": trace.booking_reason,
+                "receipt_state": "confirmed"
+                if receipt and trace.booking_reason != "write_unconfirmed"
+                else "unconfirmed",
                 "receipt_id": receipt,
             }
             run = self.store.run(workspace_id, run_id)

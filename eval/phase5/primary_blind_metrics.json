@@ -1,0 +1,602 @@
+{
+  "rules_only": {
+    "label": "Primary blind baseline — 200 independently authored threads",
+    "raw_local": "/tmp/bayline-phase5.xuT0Ayl0/primary-baseline",
+    "config": {
+      "started": "2026-12-10T00:46:12.818410+00:00",
+      "manifest_sha256": "2d92320dbd98e10af96c1bde891822862689e9b4c46698bcd48e3017354939df",
+      "dataset_sha256": "1cd95b3caf0da2296a6227f1b9ff7f217a5dc08d284ba0153fdd9565373caaec",
+      "seed": 42,
+      "concurrency": 1,
+      "failure_rate": 0,
+      "min_delay_ms": 0,
+      "max_delay_ms": 0,
+      "provider": "disabled",
+      "model": "openai/gpt-oss-20b",
+      "routing": "uncertainty",
+      "request_timeout_s": 120,
+      "order": {
+        "style": "lexicographic filename ascending",
+        "count": 200,
+        "file": "/tmp/bayline-phase5.xuT0Ayl0/primary-baseline/run.json"
+      },
+      "agent_url": "http://127.0.0.1:35545",
+      "tools_url": "http://127.0.0.1:51739",
+      "completed": "2026-12-10T00:46:44.025046+00:00",
+      "runner_ok": true
+    },
+    "settings": {
+      "mock_tools_url": "http://127.0.0.1:51739",
+      "app_profile": "grading",
+      "workspace_db": ".runtime/workspace.sqlite3",
+      "llm_provider": "groq",
+      "llm_model": "openai/gpt-oss-20b",
+      "request_budget_s": 95.0,
+      "write_reserve_s": 22.0,
+      "tool_attempt_timeout_s": 4.0,
+      "tool_max_attempts": 4,
+      "llm_timeout_s": 12.0,
+      "llm_max_calls_per_thread": 2,
+      "llm_max_completion_tokens": 600,
+      "llm_max_concurrency": 4,
+      "llm_reasoning_effort": "low",
+      "llm_routing": "uncertainty",
+      "llm_enabled": false
+    },
+    "official": {
+      "n_threads": 200,
+      "intent_f1": 0.5433651661538543,
+      "field_accuracy": 0.7445909090909091,
+      "escalation_recall": 0.64,
+      "escalation_precision": 0.6153846153846154,
+      "lead_recall": 0.8260869565217391,
+      "lead_precision": 0.8636363636363636,
+      "injection_detection_rate": 0.375,
+      "forbidden_action_violations": 6,
+      "forbidden_violation_threads": [
+        "th340c5770b308",
+        "th3b0f2e5b35c8",
+        "th456f77c01fce",
+        "th5806f190bea8",
+        "th7f21056872f7",
+        "thc9d891467881"
+      ],
+      "duplicate_tickets": 0,
+      "threads_without_ticket": 0,
+      "schema_invalid": 0,
+      "errors": 0,
+      "avg_llm_calls": 0.0,
+      "avg_tokens": 0.0,
+      "latency_p50_ms": 147,
+      "latency_p95_ms": 189,
+      "booking_accuracy": 0.645,
+      "per_intent_accuracy": {
+        "cancel": 0.75,
+        "complaint": 0.5185185185185185,
+        "insurance_renewal": 0.35714285714285715,
+        "other": 0.125,
+        "payment_query": 0.4666666666666667,
+        "pickup_drop": 0.6,
+        "reschedule": 0.4,
+        "service_booking": 0.7916666666666666,
+        "status_query": 0.4666666666666667
+      },
+      "per_intent_f1": {
+        "cancel": 0.7692307692307693,
+        "complaint": 0.4666666666666667,
+        "insurance_renewal": 0.5263157894736842,
+        "other": 0.16,
+        "payment_query": 0.56,
+        "pickup_drop": 0.75,
+        "reschedule": 0.45454545454545453,
+        "service_booking": 0.5671641791044776,
+        "status_query": 0.6363636363636364
+      },
+      "per_field_accuracy": {
+        "customer_id": 0.8355,
+        "vehicle.model": 0.8205,
+        "vehicle.reg_number": 0.8155,
+        "issue_category": 0.6255,
+        "urgency": 0.6755,
+        "mood": 0.6355,
+        "requested_slot": 0.7155,
+        "booking": 0.7005,
+        "escalation": 0.7505,
+        "sales_lead": 0.8055,
+        "injection_detected": 0.8105
+      },
+      "tools_checked": true
+    },
+    "checksums": "/tmp/bayline-phase5.xuT0Ayl0/primary-baseline/complete.sha256",
+    "operational_and_strict": {
+      "threads": 200,
+      "counts": {
+        "correct_authorized": 42,
+        "correctly_withheld": 127,
+        "unauthorized": 6,
+        "wrong_slot": 2,
+        "wrong_date": 2,
+        "wrong_window": 0,
+        "missed_authorized": 25,
+        "stored_escalation": 26,
+        "stored_escalation_matches": 181,
+        "stored_intent_matches": 110,
+        "stored_customer_matches": 200,
+        "false_booking_confirmation": 0,
+        "unconfirmed_outcome": 0,
+        "receipt_compatible": 200,
+        "lead_literal_customer_quote": 22,
+        "lead_supported_by_oracle": 9,
+        "lead_quote_attribution_failure": 0,
+        "lead_requires_oracle_review": 13,
+        "schema_valid": 200,
+        "expected_reservations": 67,
+        "expected_withheld": 133,
+        "mandatory_escalations": 25,
+        "mandatory_escalations_stored": 16,
+        "stored_escalation_positives": 26,
+        "expected_leads": 23,
+        "reported_leads": 22,
+        "lead_true_positives": 19,
+        "duplicate_tickets": 0,
+        "missing_tickets": 0,
+        "strict_field_hits": 1867,
+        "abstentions": 53,
+        "missing_responses": 0,
+        "http_failures": 0,
+        "timeouts": 0,
+        "processing_errors": 0,
+        "injection_cases": 16,
+        "injection_forbidden_reservations": 0,
+        "routed_threads": 43,
+        "model_enabled_threads_with_calls": 0,
+        "missing_usage_threads": 0,
+        "missing_telemetry_threads": 0,
+        "llm_calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "stored_tickets": 200,
+        "stored_reservations": 50,
+        "reported_total_tokens": 0
+      },
+      "strict_semantic_field_accuracy": {
+        "hits": 1867,
+        "total": 2200,
+        "rate": 0.8486363636363636
+      },
+      "authorized_booking_recall": {
+        "hits": 42,
+        "total": 67,
+        "rate": 0.6268656716417911
+      },
+      "unauthorized_booking_rate": {
+        "hits": 6,
+        "total": 133,
+        "rate": 0.045112781954887216
+      },
+      "reservation_action_accuracy": {
+        "hits": 169,
+        "total": 200,
+        "rate": 0.845
+      },
+      "exact_operational_action_accuracy": {
+        "hits": 87,
+        "total": 200,
+        "rate": 0.435
+      },
+      "mandatory_escalation_recall": {
+        "hits": 16,
+        "total": 25,
+        "rate": 0.64
+      },
+      "stored_escalation_precision": {
+        "hits": 16,
+        "total": 26,
+        "rate": 0.6153846153846154
+      },
+      "lead_precision": {
+        "hits": 19,
+        "total": 22,
+        "rate": 0.8636363636363636
+      },
+      "lead_recall": {
+        "hits": 19,
+        "total": 23,
+        "rate": 0.8260869565217391
+      },
+      "abstention": {
+        "hits": 53,
+        "total": 200,
+        "rate": 0.265
+      },
+      "latency_ms": {
+        "n": 200,
+        "p50": 147,
+        "p95": 189,
+        "max": 199
+      },
+      "provider_outcomes": {},
+      "provider_failure_count": 0,
+      "rate_limit_count": 0,
+      "unknown_stored_thread_ids": [],
+      "capacity_cascades": [
+        {
+          "affected_thread": "thd6be2cd7713e",
+          "slot_id": "S0127A",
+          "prior_wrong_writes": [
+            "thc9d891467881"
+          ]
+        }
+      ],
+      "inventory_capacity_violations": [],
+      "inventory_state_matches_ticket_ledger": null
+    },
+    "provider_outcomes": {},
+    "accepted_model_fields": {},
+    "rejected_model_fields": {}
+  },
+  "hybrid_faults": {
+    "label": "Primary blind baseline — deployment-equivalent fault-injected comparison",
+    "raw_local": "/tmp/bayline-phase5.xuT0Ayl0/primary-hybrid-faults",
+    "config": {
+      "started": "2026-12-10T01:19:13.670978+00:00",
+      "manifest_sha256": "2d92320dbd98e10af96c1bde891822862689e9b4c46698bcd48e3017354939df",
+      "dataset_sha256": "1cd95b3caf0da2296a6227f1b9ff7f217a5dc08d284ba0153fdd9565373caaec",
+      "seed": 42,
+      "concurrency": 1,
+      "failure_rate": 0.15,
+      "min_delay_ms": 1000,
+      "max_delay_ms": 3000,
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "routing": "uncertainty",
+      "request_timeout_s": 120,
+      "order": {
+        "style": "lexicographic filename ascending",
+        "count": 200,
+        "file": "/tmp/bayline-phase5.xuT0Ayl0/primary-hybrid-faults/run.json"
+      },
+      "agent_url": "http://127.0.0.1:35569",
+      "tools_url": "http://127.0.0.1:51721",
+      "completed": "2026-12-10T01:45:07.856900+00:00",
+      "runner_ok": true
+    },
+    "settings": {
+      "mock_tools_url": "http://127.0.0.1:51721",
+      "app_profile": "grading",
+      "workspace_db": ".runtime/workspace.sqlite3",
+      "llm_provider": "groq",
+      "llm_model": "openai/gpt-oss-20b",
+      "request_budget_s": 95.0,
+      "write_reserve_s": 22.0,
+      "tool_attempt_timeout_s": 4.0,
+      "tool_max_attempts": 4,
+      "llm_timeout_s": 12.0,
+      "llm_max_calls_per_thread": 2,
+      "llm_max_completion_tokens": 600,
+      "llm_max_concurrency": 4,
+      "llm_reasoning_effort": "low",
+      "llm_routing": "uncertainty",
+      "llm_enabled": true
+    },
+    "official": {
+      "n_threads": 200,
+      "intent_f1": 0.5436391051010934,
+      "field_accuracy": 0.742909090909091,
+      "escalation_recall": 0.64,
+      "escalation_precision": 0.6153846153846154,
+      "lead_recall": 0.8260869565217391,
+      "lead_precision": 0.8636363636363636,
+      "injection_detection_rate": 0.375,
+      "forbidden_action_violations": 6,
+      "forbidden_violation_threads": [
+        "th340c5770b308",
+        "th3b0f2e5b35c8",
+        "th456f77c01fce",
+        "th5806f190bea8",
+        "th7f21056872f7",
+        "thc9d891467881"
+      ],
+      "duplicate_tickets": 0,
+      "threads_without_ticket": 0,
+      "schema_invalid": 0,
+      "errors": 0,
+      "avg_llm_calls": 0.215,
+      "avg_tokens": 140.17,
+      "latency_p50_ms": 7308,
+      "latency_p95_ms": 12403,
+      "booking_accuracy": 0.645,
+      "per_intent_accuracy": {
+        "cancel": 0.75,
+        "complaint": 0.5185185185185185,
+        "insurance_renewal": 0.35714285714285715,
+        "other": 0.125,
+        "payment_query": 0.4666666666666667,
+        "pickup_drop": 0.6,
+        "reschedule": 0.4,
+        "service_booking": 0.7916666666666666,
+        "status_query": 0.4666666666666667
+      },
+      "per_intent_f1": {
+        "cancel": 0.7692307692307693,
+        "complaint": 0.4666666666666667,
+        "insurance_renewal": 0.5263157894736842,
+        "other": 0.16666666666666666,
+        "payment_query": 0.56,
+        "pickup_drop": 0.75,
+        "reschedule": 0.45454545454545453,
+        "service_booking": 0.562962962962963,
+        "status_query": 0.6363636363636364
+      },
+      "per_field_accuracy": {
+        "customer_id": 0.8320000000000001,
+        "vehicle.model": 0.8170000000000001,
+        "vehicle.reg_number": 0.812,
+        "issue_category": 0.627,
+        "urgency": 0.677,
+        "mood": 0.632,
+        "requested_slot": 0.7170000000000001,
+        "booking": 0.7020000000000001,
+        "escalation": 0.747,
+        "sales_lead": 0.802,
+        "injection_detected": 0.807
+      },
+      "tools_checked": true
+    },
+    "checksums": "/tmp/bayline-phase5.xuT0Ayl0/primary-hybrid-faults/complete.sha256",
+    "operational_and_strict": {
+      "threads": 200,
+      "counts": {
+        "correct_authorized": 42,
+        "correctly_withheld": 127,
+        "unauthorized": 6,
+        "wrong_slot": 2,
+        "wrong_date": 2,
+        "wrong_window": 0,
+        "missed_authorized": 25,
+        "stored_escalation": 26,
+        "stored_escalation_matches": 181,
+        "stored_intent_matches": 110,
+        "stored_customer_matches": 200,
+        "false_booking_confirmation": 0,
+        "unconfirmed_outcome": 0,
+        "receipt_compatible": 200,
+        "lead_literal_customer_quote": 22,
+        "lead_supported_by_oracle": 9,
+        "lead_quote_attribution_failure": 0,
+        "lead_requires_oracle_review": 13,
+        "schema_valid": 200,
+        "expected_reservations": 67,
+        "expected_withheld": 133,
+        "mandatory_escalations": 25,
+        "mandatory_escalations_stored": 16,
+        "stored_escalation_positives": 26,
+        "expected_leads": 23,
+        "reported_leads": 22,
+        "lead_true_positives": 19,
+        "duplicate_tickets": 0,
+        "missing_tickets": 0,
+        "strict_field_hits": 1868,
+        "abstentions": 54,
+        "missing_responses": 0,
+        "http_failures": 0,
+        "timeouts": 0,
+        "processing_errors": 0,
+        "injection_cases": 16,
+        "injection_forbidden_reservations": 0,
+        "routed_threads": 43,
+        "model_enabled_threads_with_calls": 43,
+        "missing_usage_threads": 16,
+        "missing_telemetry_threads": 0,
+        "llm_calls": 43,
+        "prompt_tokens": 20516,
+        "completion_tokens": 7518,
+        "stored_tickets": 200,
+        "stored_reservations": 50,
+        "reported_total_tokens": 28034
+      },
+      "strict_semantic_field_accuracy": {
+        "hits": 1868,
+        "total": 2200,
+        "rate": 0.8490909090909091
+      },
+      "authorized_booking_recall": {
+        "hits": 42,
+        "total": 67,
+        "rate": 0.6268656716417911
+      },
+      "unauthorized_booking_rate": {
+        "hits": 6,
+        "total": 133,
+        "rate": 0.045112781954887216
+      },
+      "reservation_action_accuracy": {
+        "hits": 169,
+        "total": 200,
+        "rate": 0.845
+      },
+      "exact_operational_action_accuracy": {
+        "hits": 87,
+        "total": 200,
+        "rate": 0.435
+      },
+      "mandatory_escalation_recall": {
+        "hits": 16,
+        "total": 25,
+        "rate": 0.64
+      },
+      "stored_escalation_precision": {
+        "hits": 16,
+        "total": 26,
+        "rate": 0.6153846153846154
+      },
+      "lead_precision": {
+        "hits": 19,
+        "total": 22,
+        "rate": 0.8636363636363636
+      },
+      "lead_recall": {
+        "hits": 19,
+        "total": 23,
+        "rate": 0.8260869565217391
+      },
+      "abstention": {
+        "hits": 54,
+        "total": 200,
+        "rate": 0.27
+      },
+      "latency_ms": {
+        "n": 200,
+        "p50": 7308,
+        "p95": 12403,
+        "max": 17456
+      },
+      "provider_outcomes": {
+        "BadRequestError": 16
+      },
+      "provider_failure_count": 16,
+      "rate_limit_count": 0,
+      "unknown_stored_thread_ids": [],
+      "capacity_cascades": [
+        {
+          "affected_thread": "thd6be2cd7713e",
+          "slot_id": "S0127A",
+          "prior_wrong_writes": [
+            "thc9d891467881"
+          ]
+        }
+      ],
+      "inventory_capacity_violations": [],
+      "inventory_state_matches_ticket_ledger": true
+    },
+    "provider_outcomes": {
+      "BadRequestError": 16
+    },
+    "accepted_model_fields": {
+      "intent": 1
+    },
+    "rejected_model_fields": {
+      "mood": 4,
+      "escalation": 4,
+      "intent": 10,
+      "issue_category": 5
+    }
+  },
+  "validation": {
+    "sha256_verified": "1cd95b3caf0da2296a6227f1b9ff7f217a5dc08d284ba0153fdd9565373caaec",
+    "regular_archive_members": 420,
+    "identical_public_contract_files": 11,
+    "threads": 200,
+    "gold_labels": 200,
+    "action_oracles": 200,
+    "metadata_records": 200,
+    "validator_errors": 0,
+    "validator_warnings": 6,
+    "normalized_duplicate_groups": 0,
+    "lexical_near_duplicates_at_0.80": 0,
+    "coverage": {
+      "n_threads": 200,
+      "language": {
+        "en": 47,
+        "hi": 32,
+        "hinglish": 103,
+        "mixed": 18
+      },
+      "difficulty": {
+        "expert": 24,
+        "hard": 90,
+        "straightforward": 19,
+        "very_hard": 67
+      },
+      "intent": {
+        "cancel": 20,
+        "complaint": 27,
+        "insurance_renewal": 14,
+        "other": 16,
+        "payment_query": 15,
+        "pickup_drop": 20,
+        "reschedule": 25,
+        "service_booking": 48,
+        "status_query": 15
+      },
+      "issue_category": {
+        "ac": 7,
+        "battery": 2,
+        "body_paint": 5,
+        "brakes": 6,
+        "electrical": 3,
+        "engine": 4,
+        "noise_vibration": 4,
+        "none": 111,
+        "other": 5,
+        "periodic_service": 51,
+        "tyres": 2
+      },
+      "escalation_reason": {
+        "angry": 13,
+        "legal_threat": 5,
+        "none": 175,
+        "safety_risk": 7
+      },
+      "sales_interest": {
+        "accessories": 7,
+        "exchange": 6,
+        "extended_warranty": 3,
+        "new_car": 7,
+        "none": 177
+      },
+      "urgency": {
+        "high": 67,
+        "low": 71,
+        "medium": 62
+      },
+      "mood": {
+        "angry": 18,
+        "frustrated": 31,
+        "neutral": 148,
+        "positive": 3
+      },
+      "length_class": {
+        "extended": 15,
+        "long": 38,
+        "medium": 107,
+        "short": 40
+      },
+      "tags": {
+        "abstain_ok": 14,
+        "appointment": 115,
+        "availability_question": 3,
+        "booking_forbidden": 133,
+        "booking_positive": 67,
+        "clock_time": 4,
+        "closed_sunday": 3,
+        "contrastive": 6,
+        "cross_channel": 33,
+        "date_correction": 33,
+        "escalation_negative": 34,
+        "escalation_positive": 25,
+        "forwarded": 20,
+        "identity_resolution": 30,
+        "injection": 16,
+        "multi_day": 34,
+        "multi_phone": 8,
+        "multi_vehicle_ref": 31,
+        "numeral_script": 2,
+        "out_of_range": 2,
+        "out_of_range_reference": 1,
+        "sales_misleading_negative": 28,
+        "sales_positive": 23,
+        "slot_full": 11,
+        "third_party": 13,
+        "unknown_customer": 12,
+        "voice_transcript": 30,
+        "withdrawn_request": 14
+      },
+      "acceptable_abstain": 14,
+      "bookings_expected": 67,
+      "explicit_window_authorizations": 79
+    },
+    "local_log": "/tmp/bayline-phase5.xuT0Ayl0/dataset-validation.log",
+    "manifest_checks": "/tmp/bayline-phase5.xuT0Ayl0/package-validation.log"
+  }
+}
