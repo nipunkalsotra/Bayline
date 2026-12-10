@@ -4,12 +4,22 @@
 
 The original Reserve-40 evaluation remains the first blind result and its release block stands for that release. The matched, exposed replay of the remediation produced five of five mandatory escalations in both returned tickets and the mock ledger, with zero unsupported escalations. A fresh independent evaluation is required before any release approval.
 
+## Contract compliance follow-up
+
+The pushed remediation `a2638e01a20f9857a9a34934b7cbb4e183630f44` accessed the admin ticket ledger from the agent on replay. The [starter contract](../STARTER_README.md#L45) reserves all administrative endpoints for tests. The corrected runtime uses only the permitted receipt and current decision. A fresh successful write acknowledges the submitted escalation flag. An idempotent response confirms the original ticket ID and slot, and omits the stored escalation flag. The agent keeps that receipt and its independently determined current escalation, records `ESCALATION_NOT_VERIFIED`, and sets `needs_human=true`. Post-commit retry uses the same idempotency key and body. The starter service stores one immutable ticket and provides no permitted read or update operation for its escalation flag.
+
+Both transport regression variants failed against the pushed commit on the call to the prohibited endpoint and passed after correction. They check the allowed paths, actual stored flag, write count, unchanged receipt, and human review on both a post-commit retry and a subsequent replay. The focused operational suite passed **131 tests**. The corrected Reserve-40 **exposed** replay retained all **5/5 required escalations** and **40/40 matching receipts and escalation flags**. It stored **11/13** authorized reservations and withheld **27/27** required withholdings, with zero invalid responses, missing or duplicate tickets, or unauthorized or wrong-slot reservations.
+
+The full backend suite passed **703 tests** with **1 pre-existing expected failure**. The unchanged Official-60 scorer ran with its documented seed 42, 15% injected tool failures, 1–3 s delays, one serial run and the provider disabled. It measured intent F1 **1.0000**, field accuracy **89.35%**, escalation recall **100.00%**, **0** model calls and **0** tokens on average, and booking accuracy **98.33%**. It returned 60 valid tickets with 60 matching receipts and escalation flags. The scorer found zero forbidden actions or duplicate or missing tickets. The scorer's field accuracy moved from **99.85% to 89.35%**. The unchanged scorer discounts fields when an output requests review and the gold label does not permit abstention. Of the 9 genuine replay receipts, 9 carried a review flag on examples whose gold labels did not permit abstention. `results.json` now records the actual measurement. The remaining four published metrics reproduced exactly.
+
+The evaluated runtime manifest SHA-256 is `9ffde83f437e5da91acf143e5431540deed215f03a0b377baea2615a3f5b703e`. The handoff manifest SHA-256 is `3c04e8f1e305260c6be867afd244212fb3d07b1860a8b1b65a1fa5da535a6a17` and includes the refreshed results metadata. The frozen source, unchanged scorer output and local evidence are under `/tmp/bayline-contract-fix.Dbiq624w/`. The tables and browser results below document the previous remediation measurement. Independent blind validation remains pending.
+
 ## Baseline and integrity
 
 - The supplied worktree is `~/Documents/Projects/Bayline-post-reserve-fix` on `fix/post-reserve40-safety-generalization`. It started clean at `866a80f64563926b43f4c01b4f78273c513cb8e2`, which matches the local `origin/main` tracking ref. The separate checkout of local `main` was at `dc3aa8b60808a2a1c4baa88095d0df20159c4c97`. The shared checkout was on `feat/phase5-final-generalization`.
 - The sealed evaluator recorded `5769df8a6820ac5e163163ec8cb1e08c173b06a1`. Both commits resolve to tree `3655b16b4575bd79bf99a7a3441f83a1f854ed0c`. The 104 runtime-file checksums matched the frozen evaluator source and the clean remediation base. The staging index digest was `0519ee7579f9df8da6ec7f7e168daf8aa4decd5a9257d262425ef1c2570157b8`.
 - All 147 entries in the first-run measurement seal and 27 entries in the report seal checked out independently. The package, public-contract and Reserve split manifests also verified. The archive SHA-256 is `48a3977287655a5a69d98cd3cd566c35e1aa180a5f664f059d67d202517b9e57`. The audit directory is `../Bayline-reserve-evaluation/runs/f-final-reserve-live-fault-42-20261210/`. Its original measurement, operational audit, provider telemetry and scorer outputs were read in place. Earlier provider preflight material is a separate incomplete record.
-- The final runtime manifest digest is `e1178a8b969a764547029b8d98195c28edc654f99412deff606fbba6ee12ecb7`. The frozen source, manifests and local measurements are under `/tmp/bayline-remediation.MV3PBrFR/`. The tracked scorer, starter schemas, mock tools and fixtures were used as supplied. Production services and Git refs received no writes.
+- The initial remediation runtime manifest digest was `e1178a8b969a764547029b8d98195c28edc654f99412deff606fbba6ee12ecb7`. The frozen source, manifests and local measurements are under `/tmp/bayline-remediation.MV3PBrFR/`. The tracked scorer, starter schemas, mock tools and fixtures were used as supplied. Production services and Git refs received no writes.
 
 ## Root causes and correction
 
@@ -17,7 +27,7 @@ The original Reserve-40 evaluation remains the first blind result and its releas
 
 2. **External consumer authority filing.** Ingress preserved the customer's conditional statement. The original cue list covered some venues, with no compositional check for deliberate filing at other consumer authorities. In the missed clause, negation belonged to the dealer-response condition. The customer made a live commitment to file if the condition held. Intent was again already complaint and contextual routing raised no model question. The decision entered the same write and response path with both flags false. The new [filing resolver](../agent/extraction/escalation.py#L138) combines named external venues with affirmative action and checks condition boundaries in either order. A procedure question, a hypothetical or negated filing, dealer or forwarded text, and a subsequent customer withdrawal do not supply the required commitment. The resolver preserves the contract's legal, safety, then anger precedence. [Model grounding](../agent/llm.py#L353) applies the same restriction for named consumer authorities so a proposal cannot reinstate a bare or withdrawn reference.
 
-3. **Decision and persistence boundary.** The [typed escalation](../agent/contracts.py#L96) is immutable and rejects incompatible flag/reason pairs. The deterministic decision precedes intent and model reconciliation. [Reconciliation](../agent/workflow.py#L380) can only raise an escalation's precedence. Normal writes serialize one flag from the decision. The mock receipt has no flag. On an idempotent replay, [the tool client](../agent/tools.py#L122) checks the private ledger by receipt ID and idempotency key under a short read timeout. A changed thread reusing an older immutable ticket, or a ledger that cannot be verified, preserves the legitimate receipt and current decision and marks the case for human review with a trace reason. The starter API offers no update operation. This is a known conflict requiring manual reconciliation of a stale ticket, and replay never attempts a second write.
+3. **Decision and persistence boundary.** The [typed escalation](../agent/contracts.py#L96) is immutable and rejects incompatible flag/reason pairs. The deterministic decision precedes intent and model reconciliation. [Reconciliation](../agent/workflow.py#L380) can only raise an escalation's precedence. Normal writes serialize one flag from the decision. A replay receipt can confirm the original ticket and slot while leaving escalation verification to a human. [The write boundary](../agent/workflow.py#L553) preserves the real receipt and the current decision and marks the missing escalation acknowledgement for review. Retries use the same idempotency key.
 
 4. **Remaining bookings and intent.** A numeric grouping comma split a direct appointment request before [slot resolution](../agent/extraction/conversation.py#L496); another authorized delivery lost its time and consent across clauses. Both slots had capacity and the omissions happened before reservation execution. Of the five safely unreserved status disagreements, two were progress inquiries misread as booking or dispatch, one was administrative key collection read as a booking, one was a full requested window omitted when the safety complaint won priority, and one was a withdrawn reschedule read as an appointment request. These involve extraction, operative-request ranking and consent state, with no incorrect inventory mutation. The largest macro F1 contributors were status (0.4000), pickup/drop (0.5714) and payment (0.6667). [Candidate assembly and ranking](../agent/extraction/fields.py#L852) overselected service booking (13 predictions for 10 gold). The largest first-run strict field losses were issue category (10), booking (7), urgency (5) and mood (4).
 
@@ -53,7 +63,7 @@ The original blind run used 11 calls, 11 valid proposals, zero accepted fields a
 
 - Twenty-seven authored regressions ran against both trees. Frozen baseline had 18 failures and nine passes. The candidate passed all 27, including negation, functional wording, a procedure question, conflicting speakers, Hindi and Hinglish, conditions, corrections, and actual persisted tool state. The final focused escalation and tool-recovery run passed 38 tests. It included post-commit retry, transport timeout, inventory race, receipt reuse and concurrent idempotency.
 - The full backend suite passed 702 tests with one pre-existing expected failure involving an anaphoric follow-up after an availability enquiry. Chromium passed all 26 end-to-end cases, including the scoped post-commit replay and exhausted-confirmation case. The unchanged mock-tool suite passed all 19 tests. The Render and assignment grading Dockerfiles built. The isolated Render-shaped image booted in both profiles. The grading smoke submitted three newly authored requests twice each and matched three stored escalation flags and unique receipts. Web health confirmed both the workspace and its tool dependency. The local Chromium verification flowed from conversation import to API and stored state, with deterministic post-commit failure injection.
-- Runtime changes are confined to [the escalation helper](../agent/extraction/escalation.py), [field resolution](../agent/extraction/fields.py), [contract model](../agent/contracts.py), [model grounding](../agent/llm.py), [policy](../agent/policy.py), [tool client](../agent/tools.py) and [workflow](../agent/workflow.py). The authored [regressions](../tests/test_escalation_safety.py) and this review are the other additions. No dependency, public JSON schema, endpoint, booking authorization, frontend UI or deployment setting changed. The only added tool interaction is internal and read-only on replay.
+- Runtime changes are confined to [the escalation helper](../agent/extraction/escalation.py), [field resolution](../agent/extraction/fields.py), [contract model](../agent/contracts.py), [model grounding](../agent/llm.py), [policy](../agent/policy.py), [tool client](../agent/tools.py) and [workflow](../agent/workflow.py). The authored [regressions](../tests/test_escalation_safety.py) and this review are the other additions. No dependency, public JSON schema, endpoint, booking authorization, frontend UI or deployment setting changed. Administrative ledger inspection belongs to the external test and evaluation harness.
 
 ## Independent acceptance protocol
 
@@ -67,17 +77,14 @@ Risk remains in unfamiliar synonyms, long-distance references, quoted versus ado
 ## Manual Git handoff
 
 ```sh
-cd ~/Documents/Projects/Bayline-post-reserve-fix
-git branch --show-current
-git rev-parse HEAD
-git status --short
-git diff --check
-git add agent/contracts.py agent/extraction/escalation.py agent/extraction/fields.py \
-  agent/llm.py agent/policy.py agent/tools.py agent/workflow.py \
-  tests/test_escalation_safety.py docs/POST_RESERVE40_REMEDIATION.md
-git diff --cached --check
-git diff --cached --stat
-git commit -m "Fix mandatory service desk escalations after Reserve-40"
+cd ~/Documents/Projects/Bayline-post-reserve-fix &&
+test "$(git branch --show-current)" = "fix/post-reserve40-safety-generalization" &&
+test "$(git rev-parse HEAD)" = "a2638e01a20f9857a9a34934b7cbb4e183630f44" &&
+git add -- agent/tools.py agent/workflow.py tests/test_escalation_safety.py \
+  docs/POST_RESERVE40_REMEDIATION.md results.json &&
+git diff --cached --check &&
+git diff --cached --stat &&
+git commit -m "Keep escalation reconciliation within starter tool contract" &&
 git push -u origin fix/post-reserve40-safety-generalization
 ```
 

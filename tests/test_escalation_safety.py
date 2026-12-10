@@ -159,16 +159,29 @@ async def test_escalation_matches_tool_ledger(agent, tools_state, ticket_schema,
         assert ticket["urgency"] == "high"
 
 
-async def test_escalation_survives_retry_after_commit(agent, transport, tools_state):
-    transport.force_mock_failure("/create_ticket", attempt=1, mode="after")
-    response = await agent.post(
-        "/process", json=thread([{"text": "My seatbelt comes undone when I tug on it."}])
-    )
-    ticket = response.json()
-    assert ticket["escalation"] == {"escalate": True, "reason": "safety_risk"}
+@pytest.mark.parametrize("post_commit_failure", [False, True], ids=["normal-write", "post-commit-failure"])
+async def test_escalation_retry_and_replay_use_only_permitted_tools(
+    agent, transport, tools_state, post_commit_failure
+):
+    if post_commit_failure:
+        transport.force_mock_failure("/create_ticket", attempt=1, mode="after")
+    body = thread([{"text": "My seatbelt comes undone when I tug on it."}])
+    first = await agent.post("/process", json=body)
+    replay = await agent.post("/process", json=body)
+
+    assert transport.counts.keys() <= {"/customer_lookup", "/slot_availability", "/create_ticket"}
+    assert transport.counts["/create_ticket"] == (3 if post_commit_failure else 2)
+    assert first.status_code == replay.status_code == 200
     assert len(tools_state.TICKETS) == 1
-    assert tools_state.TICKETS[0]["escalate"] is True
-    assert ticket["booking"]["ticket_id"] == tools_state.TICKETS[0]["ticket_id"]
+    stored = tools_state.TICKETS[0]
+    assert stored["escalate"] is True
+    assert stored["slot_id"] is None
+    for response in (first, replay):
+        ticket = response.json()
+        assert ticket["escalation"] == {"escalate": True, "reason": "safety_risk"}
+        assert ticket["booking"]["ticket_id"] == stored["ticket_id"]
+    assert first.json()["needs_human"] is post_commit_failure
+    assert replay.json()["needs_human"] is True
 
 
 async def test_changed_thread_cannot_silently_reuse_unescalated_receipt(agent, tools_state):

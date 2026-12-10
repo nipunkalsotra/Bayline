@@ -121,30 +121,6 @@ class ToolClient:
             self._trace.attempts[-1].replay = True
         return receipt
 
-    async def stored_escalation(self, ticket_id: str, key: str) -> bool | None:
-        """A replay receipt lacks the stored flag. Check the ledger using both identifiers."""
-        # Preserve a known write receipt if this optional, read-only check is slow.
-        timeout = min(1.0, self._deadline.remaining() - 0.1)
-        if timeout <= 0:
-            return None
-        try:
-            async with asyncio.timeout(timeout):
-                response = await self._client.get(f"{self._base}/admin/tickets", timeout=timeout)
-            document = response.json() if response.status_code == 200 else None
-        except (httpx.HTTPError, TimeoutError, ValueError):
-            return None
-        rows = document.get("tickets") if isinstance(document, dict) else None
-        if not isinstance(rows, list):
-            return None
-        flags = [
-            row.get("escalate")
-            for row in rows
-            if isinstance(row, dict)
-            and row.get("ticket_id") == ticket_id
-            and row.get("idempotency_key") == key
-        ]
-        return flags[0] if len(flags) == 1 and isinstance(flags[0], bool) else None
-
 
 class SlotFull(Exception):
     """create_ticket rejected the reservation: the slot filled up before our write."""
