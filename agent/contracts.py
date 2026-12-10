@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 Channel = Literal["whatsapp", "sms"]
 Sender = Literal["customer", "dealer"]
@@ -93,10 +93,16 @@ class Booking(BaseModel):
 
 
 class Escalation(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     escalate: bool = False
     reason: EscalationReason = "none"
+
+    @model_validator(mode="after")
+    def validate_decision(self):
+        if self.escalate != (self.reason != "none"):
+            raise ValueError("escalate flag and escalation reason disagree")
+        return self
 
 
 class SalesLead(BaseModel):

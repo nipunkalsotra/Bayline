@@ -29,6 +29,14 @@ from agent.extraction.dates import (
     date_hits,
     thread_today,
 )
+from agent.extraction.escalation import (
+    CONSUMER_VENUE_RE,
+    RESTRAINT_RE,
+    consumer_filing,
+    consumer_withdrawal,
+    restraint_fault,
+    restraint_retracted,
+)
 from agent.extraction.evidence import (
     Authority,
     Clause,
@@ -45,14 +53,14 @@ DEALERSHIP_DOMAIN: re.Pattern[str] | None = None  # built once the field pattern
 
 # ---------------------------------------------------------------- escalation and mood
 LEGAL_ACTION_RE = re.compile(
-    r"consumer (?:court|forum)|उपभोक्ता (?:अदालत|फोरम)|legal (?:notice|action|route|steps)"
+    r"legal (?:notice|action|route|steps)"
     r"|कानूनी (?:नोटिस|कार्रवाई)"
     r"|\bfir\b|एफआईआर|police (?:complaint|station|mein)|पुलिस (?:में|शिकायत)|\bthana\b|थाना"
     r"|file (?:a )?(?:case|suit)|case (?:file|dayar|karunga|karungi)|मुकदमा"
     r"|court (?:mein|jaunga|jaungi)"
     r"|अदालत (?:में|जाऊं)|sue (?:you|them)|notice (?:bhej|serve)"
     r"|vakil (?:se|ke through|ko)|वकील (?:से|के जरिए|को)|lawyer (?:se|ke through|ko|will|notice)"
-    r"|through (?:my|our) lawyer|legal cell|ombudsman"
+    r"|through (?:my|our) lawyer|legal cell"
 )
 LEGAL_WITHDRAWAL_RE = re.compile(
     r"\b(?:withdraw|retract|drop)\b.{0,24}\b(?:legal (?:threat|action|notice)|police complaint|lawsuit)\b"
@@ -85,6 +93,7 @@ LOSS_OF_CONTROL_RE = re.compile(
 RESOLVED_RE = re.compile(
     r"\bno (?:more|longer) (?:smoke|smell|problem)|theek ho gaya|ठीक हो गया|\bfixed\b|\bsorted\b"
     r"|\bresolved\b|\bab (?:theek|sahi|fine|ok) hai\b|अब (?:ठीक|सही) है|\bworking fine\b"
+    r"|\bworking (?:properly|normally) now\b"
     r"|\bno issue now\b|\bthik ho gaya\b|\bsolve ho gaya\b|\bbaad mein theek\b|\bab (?:bilkul )?sahi hai\b"
     r"|\b(?:now (?:work|works|are working)|(?:work|works|are working) now) (?:fine|normally|properly)\b"
 )
@@ -625,6 +634,7 @@ def _shouted_clauses(conversation: Conversation) -> list[Clause]:
 
 
 _SAFETY_SUBJECTS = (
+    RESTRAINT_RE,
     re.compile(r"brak|ब्रेक"),
     re.compile(r"smok|fire|burn|धुआ|आग|जलने"),
     re.compile(r"steer|स्टीयरिंग"),
@@ -632,19 +642,27 @@ _SAFETY_SUBJECTS = (
 )
 
 
-def _resolves_safety(report: Clause, update: Clause) -> bool:
-    if not update.factual or update.polarity is Polarity.NEGATED:
+def _resolves_safety(report: Clause, update: Clause, subject: re.Pattern[str] | None = None) -> bool:
+    if not update.factual:
         return False
     reported_vehicles = set(vehicle_mentions(report.text))
     updated_vehicles = set(vehicle_mentions(update.text))
     if reported_vehicles and updated_vehicles and reported_vehicles.isdisjoint(updated_vehicles):
         return False
+    if subject is RESTRAINT_RE and restraint_retracted(report, update):
+        return True
+    if update.polarity is Polarity.NEGATED:
+        return False
     if VEHICLE_SAFE_NOW_RE.search(update.text):
         return True
     if not RESOLVED_RE.search(update.text):
         return False
-    if any(p.search(report.text) and p.search(update.text) for p in _SAFETY_SUBJECTS):
-        return True
+    reported_subjects = {p for p in _SAFETY_SUBJECTS if p.search(report.text)}
+    if subject is not None:
+        reported_subjects.add(subject)
+    updated_subjects = {p for p in _SAFETY_SUBJECTS if p.search(update.text)}
+    if updated_subjects:
+        return bool(reported_subjects & updated_subjects)
     # Require a nearby reference to the reported problem if the component was not named again.
     return (
         update.position <= report.position + 1
@@ -673,17 +691,39 @@ def _praises(conversation: Conversation, clause) -> bool:
     )
 
 
+def _after(clause: Clause, reference: Clause) -> bool:
+    return (clause.position, clause.index) > (reference.position, reference.index)
+
+
 def resolve_escalation(conversation: Conversation) -> tuple[Escalation, Evidence | None]:
     """legal_threat > safety_risk > angry, each needing evidence of the thing itself."""
-    legal = _matching(conversation, LEGAL_ACTION_RE)
+    clauses = conversation.customer_clauses
+    # Resolve the two added mechanisms before intent or model routing. The
+    # previous source can establish a referent, but never supply the assertion.
+    filings, restraints = [], []
+    for prior, previous, clause in zip((None, None, *clauses), (None, *clauses), clauses, strict=False):
+        if consumer_filing(clause, previous):
+            filings.append(clause)
+        if _about_vehicle(clause) and restraint_fault(clause, previous, prior):
+            restraints.append(clause)
+
+    legal = [
+        clause for clause in _matching(conversation, LEGAL_ACTION_RE)
+        if not CONSUMER_VENUE_RE.search(clause.text)
+    ]
     withdrawals = _matching(conversation, LEGAL_WITHDRAWAL_RE)
     if withdrawals:
         point = withdrawals[-1]
+        legal = [clause for clause in (*legal, *filings) if _after(clause, point)]
+    else:
+        legal += filings
+    filing_withdrawals = [c for c in clauses if consumer_withdrawal(c)]
+    if filing_withdrawals:
         legal = [
-            clause for clause in legal if (clause.position, clause.index) > (point.position, point.index)
+            c for c in legal if c not in filings or _after(c, filing_withdrawals[-1])
         ]
     if legal:
-        clause = legal[-1]
+        clause = max(legal, key=lambda c: (c.position, c.index))
         return Escalation(escalate=True, reason="legal_threat"), conversation.evidence(
             "escalation",
             "legal_threat",
@@ -693,7 +733,7 @@ def resolve_escalation(conversation: Conversation) -> tuple[Escalation, Evidence
         )
     safety = [
         c
-        for c in conversation.customer_clauses
+        for c in clauses
         if c.factual
         and _about_vehicle(c)
         and not CONDITIONAL_RE.search(c.text)
@@ -706,15 +746,15 @@ def resolve_escalation(conversation: Conversation) -> tuple[Escalation, Evidence
     ]
     safety = [
         report
-        for report in safety
+        for report in (*safety, *restraints)
         if not any(
-            (update.position, update.index) > (report.position, report.index)
-            and _resolves_safety(report, update)
-            for update in conversation.customer_clauses
+            _after(update, report)
+            and _resolves_safety(report, update, RESTRAINT_RE if report in restraints else None)
+            for update in clauses
         )
     ]
     if safety:
-        clause = safety[-1]
+        clause = max(safety, key=lambda c: (c.position, c.index))
         return Escalation(escalate=True, reason="safety_risk"), conversation.evidence(
             "escalation",
             "safety_risk",

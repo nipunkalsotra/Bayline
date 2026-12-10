@@ -40,6 +40,7 @@ class _ThreadGate:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     waiters: int = 0
     receipt: dict | None = None
+    stored_escalation: bool | None = None
 
 
 _gates: dict[str, _ThreadGate] = {}
@@ -253,10 +254,19 @@ async def process_thread(
     with trace.stage("create_ticket", on_stage):
         try:
             async with asyncio.timeout(max(0, deadline.remaining())):
-                receipt, unknown = await _write_ticket(tools, tool_thread_id, ticket, summary, slot_id, trace)
+                receipt, unknown, stored_escalation = await _write_ticket(
+                    tools, tool_thread_id, ticket, summary, slot_id, trace
+                )
         except TimeoutError:
             trace.notes.append("final write deadline elapsed")
-            receipt, unknown = None, True
+            receipt, unknown, stored_escalation = None, True, None
+    if receipt is not None and stored_escalation is not escalation.escalate:
+        semantic_doubt.add(Uncertainty.ESCALATION_NOT_VERIFIED)
+        trace.notes.append(
+            "stored escalation could not be verified"
+            if stored_escalation is None
+            else "existing ticket has a different escalation flag"
+        )
     if _apply_receipt(ticket, receipt, status, trace.checked_slot_id):
         unknown = True
         trace.notes.append("existing receipt belongs to a different request")
@@ -547,7 +557,7 @@ async def _write_ticket(
     summary: str,
     slot_id: str | None,
     trace: RunTrace,
-) -> tuple[dict | None, bool]:
+) -> tuple[dict | None, bool, bool | None]:
     """Exactly one ticket per thread: one in-process gate, one frozen body, one idempotency key."""
     gate = _gates.setdefault(thread_id, _ThreadGate())
     gate.waiters += 1
@@ -555,7 +565,7 @@ async def _write_ticket(
         async with gate.lock:
             if gate.receipt is not None:
                 trace.notes.append("receipt reused for a concurrent request")
-                return gate.receipt, False
+                return gate.receipt, False, gate.stored_escalation
             key = idempotency_key(thread_id)
             payload = {**write_payload(ticket, summary, slot_id), "thread_id": thread_id}
             try:
@@ -565,12 +575,18 @@ async def _write_ticket(
                 try:
                     receipt = await tools.create_ticket({**payload, "slot_id": None}, key)
                 except (SlotFull, ToolUnavailable):
-                    return None, True
+                    return None, True, None
             except ToolUnavailable:
                 trace.notes.append("write outcome unknown after retries")
-                return None, True
+                return None, True, None
             gate.receipt = receipt
-            return receipt, False
+            gate.stored_escalation = payload["escalate"]
+            if receipt.get("idempotent_replay"):
+                gate.stored_escalation = None
+                ticket_id = receipt.get("ticket_id")
+                if isinstance(ticket_id, str) and ticket_id:
+                    gate.stored_escalation = await tools.stored_escalation(ticket_id, key)
+            return receipt, False, gate.stored_escalation
     finally:
         gate.waiters -= 1
         if gate.waiters == 0:
