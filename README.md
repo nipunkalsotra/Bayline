@@ -5,7 +5,11 @@ service tickets, bookings, and sales leads.
 
 Bayline is built against the **Trackaroo Round 2 Service Desk Agent** brief. Phase 2 adds a local
 advisor cockpit and landing page. Imported threads use the same FastAPI workflow and dealership tools
-as the grader's `POST /process` endpoint. The Phase 1 evaluation remains recorded below.
+as the grader's `POST /process` endpoint. Historical evaluations remain recorded below.
+
+**Live demo:** [Bayline](https://bayline-alpha.vercel.app/) · [Advisor cockpit](https://bayline-alpha.vercel.app/app) · [Service health](https://bayline-alpha.vercel.app/healthz).
+
+The public demo uses Vercel (Vite/React) and Render (FastAPI and the private mock-tool service), with Groq configured server-side. Import a synthetic starter-compatible conversation such as `dev/labelled/threads/D001.json`. Do not upload real customer data. Each browser workspace has a separate ticket queue and a two-hour session; mock slot inventory and provider quota are shared. The public web profile does not expose the grading or mock administrative endpoints. For grading, use the local Docker Compose profile below.
 
 ## What is supplied, and what is Bayline's
 
@@ -161,7 +165,7 @@ POST /process  ->  read thread  ->  resolve fields  ->  decide action  ->  write
   replay after a timeout or 503 returns the original receipt rather than a second ticket. A definitive
   `409 slot_full` falls back to an open ticket under the same key.
 - **Model** (`agent/llm.py`) is optional and off the hot path. Rules decide everything they can; Groq
-  `qwen/qwen3.8-27b` (the default) is asked only when a material field is still unresolved, with a strict JSON schema,
+  `qwen/qwen3.8-27b` (the default) is asked only when a material field is still unresolved, with JSON-object output and strict local validation,
   SDK retries disabled, a per-thread call cap and evidence verified back against the thread. Reasoning
   models can spend completion tokens on reasoning. `LLM_REASONING_EFFORT` overrides the adapter's
   model-specific default, which is `none` for the selected Groq Qwen model. Without `LLM_API_KEY` the
@@ -180,6 +184,26 @@ results, an independent 40-thread validation before and after one bounded improv
 40-thread challenge result and the safety correction it prompted, fault injection, browser and container
 checks. [Final generalization report](eval/PHASE5_FINAL_GENERALIZATION.md) ·
 [Stage B release review](eval/PHASE5_STAGE_B.md)
+
+### Current submission candidate
+
+The official 60-thread run uses the unchanged scorer, rules-only mode, seed 42, 15% tool failures and 1–3 s injected delays. The committed `results.json` contains the measured current results:
+
+| Metric | Value |
+|---|---:|
+| Intent macro F1 | 1.0000 |
+| Field accuracy | 0.8934848485 |
+| Escalation recall | 1.0000 |
+| Average LLM calls | 0 |
+| Average tokens | 0 |
+
+All 60 tickets were schema-valid with matching receipts and stored escalation flags. The field score fell from 99.85% to 89.35% because nine genuine replay receipts omit the stored escalation flag; the agent now requests human reconciliation rather than calling prohibited administrative tools or claiming verification it cannot establish.
+
+The earlier frozen candidate's original **blind Reserve-40** run (Groq enabled, seeded faults) measured intent F1 0.7547, official fields 88.77%, mandatory escalation recall 3/5 and 11/13 authorized reservations, with 27/27 required withholdings and no unauthorized or wrong-slot reservations. Eleven valid LLM proposals yielded no accepted field changes. Two missed mandatory escalations blocked that candidate's release.
+
+Targeted corrections address both failure mechanisms. The corrected candidate's **exposed Reserve-40 replay** measured 5/5 required escalations, 40/40 matching receipts and escalation flags, and unchanged safe booking outcomes. This is regression evidence, not a new blind result. Fresh independent post-remediation validation was not completed before submission; the candidate is not independently release-approved.
+
+The final contract-compliant candidate passed 703 backend tests (one pre-existing expected failure) and 131 focused operational tests, according to the recorded local runs. Earlier remediation passed 26 browser and 19 mock-tool tests and both container builds. See the [remediation and contract-compliance report](docs/POST_RESERVE40_REMEDIATION.md) for provenance, remaining limitations and the original blind metrics. The synthetic evaluation sets are not the organizer's hidden set.
 
 ### Phase 1 baseline
 
@@ -214,7 +238,7 @@ and window, which is exactly the uncertainty the flag is for. The one booking po
 `D052` both need the last seat in `S0118E`, so a sequential run over the shared slot fixture can only
 reserve it once. Per thread the decision is correct.
 
-The root `results.json` was added later from the measured release run described above.
+The table in this subsection is historical; the current submission numbers are in `results.json` and the current-candidate section above.
 
 ## Layout
 

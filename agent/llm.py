@@ -384,9 +384,11 @@ def _supports(conversation: Conversation, clause: Clause, name: str, value: Any)
             or any(rules._resolves_safety(clause, other) for other in later)
         ):
             return False
-        if value == "legal_threat" and any(
-            rules._live_match(other, rules.LEGAL_WITHDRAWAL_RE) is not None for other in later
+        if value == "legal_threat" and (
+            rules.CONSUMER_VENUE_RE.search(clause.text)
+            or any(rules._live_match(other, rules.LEGAL_WITHDRAWAL_RE) is not None for other in later)
         ):
+            # Named consumer authorities require the deterministic commitment and withdrawal check.
             return False
         cues = _ESCALATION_CUES.get(value, ())
     else:
