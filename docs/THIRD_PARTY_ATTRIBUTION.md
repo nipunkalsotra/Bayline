@@ -81,3 +81,16 @@ differ, both of which this project legitimately owns and extends.
 FastAPI, Uvicorn, Pydantic, HTTPX, Tenacity, the Groq SDK, jsonschema, React, Vite, React Router,
 TanStack Query and Lucide are used through their public interfaces under their own licences. Phase
 3C added no new runtime dependency.
+
+## Earlier web prototype
+
+Bayline's blueprint pages 16–17 guided the original landing and cockpit layouts. Landing patterns drew on Trackaroo and Toyotron. Queue and handoff patterns drew on Chatwoot and SupportFlow. [Trackaroo](https://www.trackaroo.in/) · [Toyotron](https://github.com/anbguye/hackutd-Toyota-Toyotron) · [Chatwoot](https://github.com/chatwoot/chatwoot) · [SupportFlow](https://github.com/Support-Flow/supportflow-agent)
+
+The earlier workshop photograph was generated for Bayline with OpenAI ImageGen and exported as [workshop.webp](../web/public/workshop.webp) and [workshop-768.webp](../web/public/workshop-768.webp). The [current landing asset notes](PHASE4A_LANDING.md#branding-and-assets) describe the artwork in use today.
+
+<details>
+<summary>Original workshop photograph prompt</summary>
+
+> Use case: photorealistic-natural. Original automotive editorial photograph for Bayline’s dealership landing page, wide landscape 3:2. A clean, working independent Bengaluru dealership service bay, photographed at eye level from behind a graphite unbranded compact SUV at rear three-quarter angle, parked slightly left of center. Side light and warm sunlight through big rectangular industrial windows, concrete floor with restrained amber markings, dark tool cabinets and overhead workshop tubes, one mechanic small in the far-right background. Rich graphite and warm neutral color, realistic texture, moody but readable. Keep lower right clear for HTML that will be added later. Show only the photograph, no overlay, lettering, readable plates, brand marks, or watermark.
+
+</details>

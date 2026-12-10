@@ -1,5 +1,7 @@
 # Bayline Phase 4B Advisor Cockpit
 
+This page records the Phase 4B cockpit implementation and its verification. For current run instructions and later agent behavior, see the [operating guide](OPERATING_GUIDE.md) and [Reserve-40 remediation](POST_RESERVE40_REMEDIATION.md). The [README walkthrough](../README.md#see-it-in-action) shows the current local product.
+
 ## Summary
 
 Bayline’s `/app` route is a four-region service inbox for dealership advisors. It opens a real, empty workspace, imports Trackaroo conversations and surfaces the original messages, authoritative ticket outcome, next actions, and recorded handoffs in one view.
@@ -171,7 +173,7 @@ The 25 real browser screenshots were inspected against the reference. The popula
 | 390×844 | `/tmp/bayline-phase4b/screens/viewport-390x844.png` |
 | 360×800 | `/tmp/bayline-phase4b/screens/viewport-360x800.png` |
 
-The [walkthrough video](/tmp/bayline-phase4b/recording/bayline-phase4b.mp4) is a 78.96-second, 1440×900 H.264 screen recording. It follows landing entry, real import and processing, a confirmed booking and exact source evidence, actual manager and sales handoffs and recorded activity, telemetry, and inbox search and filters. It ends at the updated landing preview. The recording and screenshot workflows used the official synthetic customer data and isolated local services.
+The original 78.96-second, 1440×900 walkthrough was captured locally at `/tmp/bayline-phase4b/recording/bayline-phase4b.mp4`. It covered landing entry, import, booking, source evidence, handoffs, telemetry, search, and filters using synthetic customer data and isolated local services. The repository now includes a [current cockpit recording](assets/readme/cockpit.mp4).
 
 ## Session archive
 
