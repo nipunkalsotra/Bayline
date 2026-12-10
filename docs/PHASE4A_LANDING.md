@@ -1,5 +1,7 @@
 # Bayline Phase 4A
 
+This page records the landing-page implementation and its original lab measurements. For the current advisor workspace and recorded walkthroughs, see the [cockpit implementation](PHASE4B_COCKPIT.md) and [project README](../README.md).
+
 Bayline’s landing page is the public entry point for the Trackaroo AI Engineering Internship Round 2 service-desk submission. It opens the existing advisor workspace at `/app`. The baseline is `c6d76cb3633fffc819301be8b3fecc357b2ad665`. The supplied checkout was on `main`, with other work already present. [Official assignment](https://github.com/PratyushMishra-2nd/Trackaroo_Starter_Kit/blob/main/BRIEF.md)
 
 ## Design and behavior
@@ -58,7 +60,7 @@ An unthrottled, unrecorded desktop Chromium run sampled 179 `requestAnimationFra
 
 All browser artifacts are local under `/tmp/bayline-phase4a/`. The `screens/` directory holds a `*-hero.png` and `*-full.png` for each of the seven sizes above, with individual section captures prefixed `1440x900-01` through `1440x900-09` and `390x844-01` through `390x844-09`. The audit files are `lighthouse-mobile.json`, `axe.json`, `screen-geometry.json`, `scroll-lab.json` and `walkthrough-lab.json`. The scrolling video is `recording/bayline-phase4a.mp4`.
 
-Phase 4B can replace `CockpitPreview` in `web/src/landing/CockpitShowcase.tsx` with verified workspace imagery or a dedicated read-only presentation. Keep the showcase frame and accessibility labeling. The actual `/app` interface and workspace contracts belong to the existing implementation. The monogram and SVG lockups can be reused independently of the landing page.
+The landing page presents its illustrative cockpit in `web/src/landing/CockpitShowcase.tsx`. The actual `/app` workspace is documented in the [Phase 4B implementation](PHASE4B_COCKPIT.md). The [README walkthrough](../README.md#see-it-in-action) records imports and actions in that workspace.
 
 The exported Codex session is under `ai-logs/codex/01a25bc6-9ea0-7ae1-a86d-75f9a573ad47/`. The intended public text and archive were scanned with detect-secrets 1.5.0 and additional credential and private-path patterns. No credentials remained in the reviewed results.
 
