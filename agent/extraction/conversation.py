@@ -6,8 +6,9 @@ this module calls authorising may ever reach the reservation path.
 """
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date as Date
+from datetime import timedelta
 from enum import StrEnum
 
 from agent.extraction.dates import (
@@ -74,13 +75,15 @@ ACCEPT_RE = re.compile(
     r"|\bbook that\b|\bbook it\b|\bkar lo\b|\bthat one\b|\bwohi\b|वही|\baccept\w*\b"
 )
 CANCEL_MARKER_RE = re.compile(
-    r"\bcancel\w*\b|रद्द|कैंसल|कॅन्सल|निरस्त|\bband kar\w*\b|बंद कर|\bnahi chahiye\b"
-    r"|नहीं चाहिए|\bskip kar\w*\b|\bnahi karwana\b|\bnahi aa\w* (?:paung|sakung)"
+    r"\bcancel\w*\b|रद्द|कैंस(?:ि)?ल|कॅन्सल|निरस्त"
+    r"|\b(?:kaam|service|booking|pickup)\b.{0,12}\bband kar\w*\b|(?:काम|सर्विस|बुकिंग).{0,12}बंद कर"
+    r"|\bskip kar\w*\b|\bnahi karwana\b|\bnahi aa\w* (?:paung|sakung)"
 )
 # "us din" / "that day" points back at a day already named in the thread.
 # An explicit instruction to act, as opposed to the nouns that merely name a booking.
 IMPERATIVE_RE = re.compile(
     r"\bkar\w*\s?(?:do|de|dena|dijiye|deejiye|dijiyega|den|lo|sakt\w+|sakoge)\b"
+    r"|\bkaro\b"
     r"|कर\s?(?:दो|दीजिए|देना|दें|लो)|\bkarwa\s?(?:do|dena|dijiye|den)\b"
     r"|\b(?:lijiye|leejiye|dijiye|deejiye|dijiyega|kijiye|rakhiye|bhejiye)\b"
     r"|लीजिए|लीजिये|दीजिए|दीजिये|कीजिए|रखिए|भेजिए"
@@ -116,6 +119,7 @@ DEFERRAL_RE = re.compile(
     r"|\bdecide\b|\bthink about\b|\bnot sure\b|\bconfusion\b|\bmaybe\b"
     r"|\bhold (?:off|on)\b|\bwait (?:until|till|for)\b|\bconfirm(?:ation)? later\b"
     r"|\bconfirm (?:tomorrow|after|once)\b|\bcheck (?:first|later)\b"
+    r"|\b(?:once|after) (?:i|we) (?:confirm|check|decide)\b|पता कर(?:के)?"
 )
 AVAILABILITY_ENQUIRY_RE = re.compile(
     r"\bavailab\w*\b|\bkhali\b|खाली|\bwhat (?:slots?|appointments?|times?|days?)\b|\bkab (?:khali|free)\b"
@@ -131,7 +135,8 @@ ACTIVE_VERB_RE = re.compile(
 )
 CONDITIONAL_RE = re.compile(
     r"^\s*(?:if(?! possible\b)|agar|यदि|अगर)\b|\b(?:may|might|could possibly|probably)\s+"
-    r"(?:bring|drop|come|visit|book|schedule)\b"
+    r"(?:bring|drop|come|visit|book|schedule)\b|\bif (?:you|they|the dealer|the workshop) "
+    r"(?:do|offer|have|can provide|agree)\b"
 )
 EXPLICIT_ACCEPT_RE = re.compile(
     r"\byes\b|\byep\b|\bhaan?\b|हाँ|हां|\bgo ahead\b|\bbook (?:it|that)\b"
@@ -141,11 +146,14 @@ EXPLICIT_ACCEPT_RE = re.compile(
 OFFER_RE = re.compile(
     r"\boffer\w*\b|\bopen(?:ing)?\b|\bavailable\b|\bcan (?:do|book|take|fit)\b"
     r"|\bslot\b|\bkhali\b|खाली|स्लॉट|\bfree\b|\b(?:pickup|appointment)\b.*\bnoted\b"
+    r"|\b(?:we can (?:pick up|drop off)|(?:pickup|drop)\s+karwa?\s+(?:dete|denge))\b"
 )
 PAST_APPOINTMENT_RE = re.compile(r"\b(?:was|were|had|used to)\b|\b(?:tha|thi)\b|था|थी")
 CHANGE_DIRECTION_RE = re.compile(
-    r"\bki jagah\b|की जगह|\busko\b|उसको|\bfrom\b.*\bto\b|\bshift\b|\bmove\b|\breschedule\b"
+    r"\bki jagah\b|की जगह|\busko\b|उसको|उसे|\bfrom\b.*\bto\b|\bshift\b|\bmove\b|\breschedule\b"
 )
+CHANGE_BOUNDARY_RE = re.compile(r"\bfrom\b.+?\bto\b|\bki jagah\b|की जगह")
+EXISTING_BOOKING_REFERENCE_RE = re.compile(r"^\s*(?:उसको|उसे|\b(?:usko|use)\b)")
 NON_BOOKING_TASK_RE = re.compile(
     r"\b(?:send|forward|email|text|share|download|pay|settle|clear)\b"
     r".*\b(?:invoice|bill|receipt|payment|statement|documents?|paperwork)\b"
@@ -153,10 +161,43 @@ NON_BOOKING_TASK_RE = re.compile(
 TOPIC_CHANGE_RE = re.compile(r"\b(?:also|another|second|separate|different|new)\b|\bdusr[aei]\b|दूसर")
 REPLACEMENT_RE = re.compile(r"\b(?:instead|correction|actually|rather)\b|\bjagah\b|बदल")
 EXISTING_BOOKING_RE = re.compile(
-    r"\bbooked\b|\bbooking\b|बुक(?:िंग)? है|\bbuk hai\b|\bslot (?:hai|tha|thi)\b|\bka tha\b|\bki thi\b"
+    r"\bbooked\b|\bbooking\b|बुक(?:िंग)? है|बुकिंग.{0,40}की है|बुक कराया|\bbuk hai\b"
+    r"|मेर[ाीे].{0,24}(?:स्लॉट|अपॉइंटमेंट|बुकिंग)|स्लॉट.{0,22}(?:का है|की है|था|थी)"
+    r"|\bslot (?:hai|tha|thi)\b|\bka tha\b|\bki thi\b"
     r"|\bappointment (?:hai|tha|thi|is)\b|\bmy (?:slot|appointment|booking)\b|\bmera (?:slot|appointment)\b"
     r"|\bexisting\b|\balready (?:booked|have)\b|\bconfirmed (?:slot|appointment|booking)\b"
     r"|\bjo (?:slot|booking|appointment)\b|\busko\b|\bisko\b|उसको|इसको"
+)
+KEEP_EXISTING_RE = re.compile(
+    r"\b(?:keep|leave) (?:my|the|our|existing) (?:service |workshop )?(?:slot|appointment|booking)\b"
+    r"|\b(?:slot|appointment|booking)\b.{0,20}\b(?:wahi|waise hi) rehne\b"
+)
+NO_RESERVATION_RE = re.compile(
+    r"\bno (?:new )?(?:service |workshop )?(?:slot|appointment|booking) "
+    r"(?:needed|required|necessary)\b|\b(?:slot|appointment|booking)\b.{0,15}"
+    r"\b(?:nahi chahiye|book mat kar\w*)\b|(?:स्लॉट|बुकिंग).{0,15}(?:नहीं चाहिए|मत बनाइए)"
+)
+SELF_COLLECTION_RE = re.compile(
+    r"\b(?:come|visit|stop by)\b.{0,45}\b(?:to collect|to pick up)\b"
+    r"|\bi(?: will|'ll) (?:collect|pick up) (?:it|my|the)\b"
+)
+SALES_CONSIDERATION_RE = re.compile(
+    r"\b(?:exchange|test drive|accessor\w*|new (?:car|vehicle)|nay[ia] gaadi|extended warranty)\b"
+    r"|नई (?:गाडी|कार)|एक्सचेंज"
+)
+EXPLICIT_BOOKING_RE = re.compile(
+    r"\b(?:book|reserve|schedule) (?:a |the |my |our |me |us )?(?:slot|appointment|service)\b"
+    r"|\b(?:slot|appointment)\b.{0,22}\b(?:book|confirm|pakka|rakh)\w*\b"
+    r"|\bbook (?:kar|kijiy)\w*\b|बुक\s*(?:कर\s*)?(?:दो|दीजिए|दीजिये|दें|देना)"
+)
+SCHEDULING_ACTION_RE = re.compile(
+    r"\b(?:book\w*|reserv\w*|schedul\w*|service|slot|appointment|pickup)\b|बुक|स्लॉट|अपॉइंटमेंट|सर्विस"
+)
+PICKUP_DECLINE_RE = re.compile(
+    r"\bpickup (?:nahi chahiye|not (?:needed|required))\b|\bno pickup (?:needed|required)\b"
+)
+SELF_DELIVERY_RE = re.compile(
+    r"\bkhud\b.{0,24}\b(?:drop|laa|laun|aaun)\w*\b|\b(?:drive in|drop it off|bring it in) myself\b"
 )
 SLOT_TOKEN_RE = re.compile(r"[ऀ-ॿ]+|[^\W\d_]+|\d+")
 SLOT_DOMINANT_MAX_WORDS = 2
@@ -186,6 +227,7 @@ class SlotState:
     proposal: tuple[Date | None, str | None] = (None, None)
     live_options: int = 0
     existing_booking: bool = False
+    external_appointment: bool = False
     enquiry_only: bool = False
     this_week: bool = False
     candidate_date: Date | None = None  # the day in play, even where consent is withheld
@@ -217,10 +259,14 @@ class _Builder:
     unavailable: set[tuple[Date, str]] = field(default_factory=set)
     proposal: tuple[Date | None, str | None] = (None, None)
     proposal_sources: tuple[SlotSource, SlotSource] | None = None
+    proposal_day_explicit: bool = False
+    proposal_day_ambiguous: bool = False
     live_options: int = 0
     existing_booking: bool = False
+    external_appointment: bool = False
     enquiry_only: bool = False
     this_week: bool = False
+    ambiguous_weekday: bool = False
 
     def complete(self) -> bool:
         return self.date is not None and self.window is not None
@@ -271,8 +317,13 @@ def _candidates(
     """
     windows = window_hits(clause, spans)
     allow_bare = bare_numbers_allowed(clause.text) or scheduling or bool(windows)
-    hits = date_hits(clause, spans, today, allow_bare=allow_bare)
-    return [shift_for_next_week(hit, clause, held) for hit in hits], windows
+    hits = date_hits(clause, spans, today, allow_bare=allow_bare, include_today_weekday=True)
+    return [
+        replace(hit, value=today + timedelta(days=7))
+        if hit.negated and hit.tier == 1 and hit.value == today and held != today
+        else shift_for_next_week(hit, clause, held)
+        for hit in hits
+    ], windows
 
 
 def _constrained(clause: Clause, hits: list[DateHit], windows: list[WindowHit]) -> set[int]:
@@ -316,11 +367,13 @@ def _clear_request(builder: _Builder) -> None:
     builder.subject = frozenset()
     builder.author_phone = None
     builder.required_registration = None
+    builder.ambiguous_weekday = False
 
 
 def _clear_proposal(builder: _Builder) -> None:
     builder.proposal = (None, None)
     builder.proposal_sources = None
+    builder.proposal_day_explicit = builder.proposal_day_ambiguous = False
     builder.live_options = 0
 
 
@@ -342,10 +395,12 @@ def _top_dates(hits: list[DateHit]) -> list[DateHit]:
 def _read_dealer_turn(builder: _Builder, clauses: list[Clause], spans) -> None:
     """Retain only one verifiable offered pair, with the original date and window sources."""
     offered: dict[tuple[Date, str], tuple[SlotSource, SlotSource]] = {}
+    explicit_days: set[Date] = set()
+    turn_day = builder.today
     for clause in clauses:
         if clause.injected or clause.temporal is not Temporal.CURRENT:
             continue
-        hits, windows = _candidates(clause, spans, builder.today, builder.date, scheduling=True)
+        hits, windows = _candidates(clause, spans, turn_day, builder.date, scheduling=True)
         unavailable = UNAVAILABLE_RE.search(clause.text) or (
             bool(hits and windows) and clause.polarity is Polarity.NEGATED
         )
@@ -363,6 +418,8 @@ def _read_dealer_turn(builder: _Builder, clauses: list[Clause], spans) -> None:
         if not OFFER_RE.search(clause.text) and not _slot_dominant(clause, hits, windows):
             continue
         for hit in _top_dates(hits):
+            if hit.tier >= 2:
+                explicit_days.add(hit.value)
             for window_hit in windows:
                 offered[hit.value, window_hit.value] = (
                     SlotSource(clause, hit.start, hit.end),
@@ -372,12 +429,31 @@ def _read_dealer_turn(builder: _Builder, clauses: list[Clause], spans) -> None:
         builder.live_options = len(offered)
         if len(offered) == 1:
             builder.proposal, builder.proposal_sources = next(iter(offered.items()))
+            builder.proposal_day_explicit = builder.proposal[0] in explicit_days
+            builder.proposal_day_ambiguous = (
+                builder.proposal[0] == turn_day and not builder.proposal_day_explicit
+            )
+            if builder.proposal == (builder.date, builder.window) and builder.proposal_day_explicit:
+                builder.ambiguous_weekday = False
             builder.unavailable.discard(builder.proposal)
             builder.want(ConsentState.DEALER_PROPOSED)
         else:
             builder.proposal = (None, None)
             builder.proposal_sources = None
+            builder.proposal_day_explicit = builder.proposal_day_ambiguous = False
             builder.want(ConsentState.INCOMPLETE)
+
+
+def _matches_offered_window(
+    builder: _Builder, clause: Clause, windows: list[WindowHit], *, imperative: bool
+) -> bool:
+    return (
+        builder.proposal_sources is not None
+        and bool(OFFER_RE.search(builder.proposal_sources[0].clause.text))
+        and len(windows) == 1
+        and windows[0].value == builder.proposal[1]
+        and (imperative or EXPLICIT_ACCEPT_RE.search(clause.text) is not None)
+    )
 
 
 def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: str) -> None:
@@ -389,17 +465,36 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
     deferrals: list[tuple[Clause, frozenset[str]]] = []
     accepted: Clause | None = None
     conflict = False
+    keeping_existing = False
+    turn_day = builder.today
     for clause in clauses:
         if clause.injected:
             continue
         subject = _subject(clause)
-        if DEFERRAL_RE.search(clause.text):
+        if DEFERRAL_RE.search(clause.text) and not (
+            SALES_CONSIDERATION_RE.search(clause.text) and not EXPLICIT_BOOKING_RE.search(clause.text)
+        ):
             deferrals.append((clause, subject))
         if (
             clause.temporal is Temporal.HYPOTHETICAL
             or CONDITIONAL_RE.search(clause.text)
             or NON_BOOKING_TASK_RE.search(clause.text)
+            or SELF_COLLECTION_RE.search(clause.text)
         ):
+            continue
+        no_reservation = NO_RESERVATION_RE.search(clause.text)
+        if no_reservation and not clause.historical(no_reservation.start(), no_reservation.end()):
+            _clear_request(builder)
+            _clear_proposal(builder)
+            builder.consent = ConsentState.REJECTED
+            accepted = None
+            continue
+        if KEEP_EXISTING_RE.search(clause.text):
+            builder.existing_booking = True
+            builder.external_appointment = not builder.consent.authorises
+            keeping_existing = True
+            continue
+        if PICKUP_DECLINE_RE.search(clause.text) and SELF_DELIVERY_RE.search(turn_text):
             continue
         marker = CANCEL_MARKER_RE.search(clause.text)
         if marker:
@@ -419,7 +514,11 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
         imperative = bool(IMPERATIVE_RE.search(clause.text))
         request_markers = list(REQUEST_MARKER_RE.finditer(clause.text))
         hits, windows = _candidates(
-            clause, spans, builder.today, builder.date, scheduling=bool(request_markers)
+            clause,
+            spans,
+            turn_day,
+            None if builder.ambiguous_weekday else builder.date,
+            scheduling=bool(request_markers),
         )
         live_hits = [hit for hit in hits if not hit.historical]
         action_markers = list(ACTIVE_VERB_RE.finditer(clause.text)) or request_markers
@@ -442,6 +541,8 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
         ):
             builder.existing_booking = True
         stated = (names_existing or PAST_APPOINTMENT_RE.search(clause.text)) and not imperative
+        if stated and names_existing and not builder.consent.authorises and not rejecting:
+            builder.external_appointment = True
         if names_existing and stated and not builder.subject and subject and not rejecting:
             builder.subject = subject
         if stated or clause.clause_past:
@@ -466,7 +567,7 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             if (
                 not live_hits
                 and not windows
-                and REQUEST_MARKER_RE.search(clause.text)
+                and SCHEDULING_ACTION_RE.search(clause.text)
                 and action_markers
                 and all(clause.negated(m.start(), m.end()) for m in action_markers)
                 and (not subject or not builder.subject or subject & builder.subject)
@@ -481,18 +582,22 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             continue
         distinct_dates = {hit.value for hit in _top_dates(dates)}
         distinct_windows = {w.value for w in windows}
-        if (
-            len(distinct_dates) > 1
-            and (
-                builder.existing_booking
-                or builder.date is not None
-                or SERVICE_FRAGMENT_RE.search(clause.text)
-            )
+        directed_change = (
+            (builder.existing_booking or builder.date is not None or SERVICE_FRAGMENT_RE.search(clause.text))
             and CHANGE_DIRECTION_RE.search(clause.text)
             and not ALTERNATIVE_RE.search(clause.text)
-        ):
-            dates = [max(_top_dates(dates), key=lambda hit: hit.start)]
-            distinct_dates = {dates[0].value}
+        )
+        if directed_change:
+            boundary = CHANGE_BOUNDARY_RE.search(clause.text)
+            if boundary:
+                target_start = clause.start + boundary.end()
+                dates = [hit for hit in dates if hit.start >= target_start]
+                windows = [hit for hit in windows if hit.start >= target_start]
+                distinct_dates = {hit.value for hit in _top_dates(dates)}
+                distinct_windows = {hit.value for hit in windows}
+            if len(distinct_dates) > 1:
+                dates = [max(_top_dates(dates), key=lambda hit: hit.start)]
+                distinct_dates = {dates[0].value}
         if len(distinct_dates) > 1 or len(distinct_windows) > 1:
             conflict = True
             continue
@@ -510,6 +615,8 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
         if not requesting:
             if dates:
                 builder.want(ConsentState.MENTIONED_ONLY)
+            continue
+        if keeping_existing and not imperative:
             continue
         if not dates and not windows:
             builder.want(ConsentState.INCOMPLETE)
@@ -530,6 +637,14 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             conflict = True
             continue
         if (
+            not dates
+            and not different_subject
+            and (builder.date is None or builder.date == builder.proposal[0])
+            and _matches_offered_window(builder, clause, windows, imperative=imperative)
+        ):
+            accepted = clause
+            continue
+        if (
             different_subject
             or (changed_author and not adopted_window)
             or (TOPIC_CHANGE_RE.search(clause.text) and not replacement)
@@ -537,6 +652,7 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             _clear_request(builder)
         if builder.consent is ConsentState.CANCELLED:
             builder.existing_booking = False
+            builder.external_appointment = False
         if subject:
             builder.subject = subject
         if verified_change:
@@ -561,6 +677,16 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
             if not carry:
                 builder.window = None
                 builder.window_source = None
+            builder.ambiguous_weekday = (
+                chosen_date.tier == 1
+                and chosen_date.value == turn_day
+                and not (builder.date == turn_day and not builder.ambiguous_weekday)
+                and not (
+                    builder.proposal[0] == turn_day
+                    and builder.proposal_day_explicit
+                    and (not windows or builder.proposal[1] == windows[-1].value)
+                )
+            )
             builder.date = chosen_date.value
             builder.rejected.discard(chosen_date.value)
             builder.date_source = SlotSource(clause, chosen_date.start, chosen_date.end)
@@ -611,6 +737,7 @@ def _read_customer_turn(builder: _Builder, clauses: list[Clause], spans, phone: 
     ):
         if builder.proposal not in builder.unavailable:
             builder.date, builder.window = builder.proposal
+            builder.ambiguous_weekday = builder.proposal_day_ambiguous
             builder.date_source, builder.window_source = builder.proposal_sources
             builder.consent_source = accepted
             builder.author_phone = phone
@@ -653,6 +780,8 @@ def _freeze(builder: _Builder) -> SlotState:
     complete = builder.date is not None and builder.window is not None
     if consent in (ConsentState.CUSTOMER_REQUESTED, ConsentState.CUSTOMER_ACCEPTED) and not complete:
         consent = ConsentState.INCOMPLETE
+    if consent.authorises and builder.ambiguous_weekday:
+        consent = ConsentState.DEFERRED
     if consent in (ConsentState.NONE, ConsentState.INCOMPLETE) and builder.date is None and builder.rejected:
         consent = ConsentState.REJECTED
     # The slot the customer asked for survives a deferral or an unavailable day; the authority does not.
@@ -673,6 +802,7 @@ def _freeze(builder: _Builder) -> SlotState:
         proposal=builder.proposal,
         live_options=builder.live_options,
         existing_booking=builder.existing_booking,
+        external_appointment=builder.external_appointment,
         enquiry_only=builder.enquiry_only,
         this_week=builder.this_week,
         candidate_date=builder.date,

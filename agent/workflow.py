@@ -154,12 +154,19 @@ async def process_thread(
         vehicle, ambiguous_vehicle = ident.resolve_vehicle(record, identity_evidence)
         deadline_date = _deadline_date(intent, slot, conversation)
         urgency = rules.resolve_urgency(conversation, escalation, deadline_date)
+        booking_intent = rule_intent if slot.authorised else intent
+        if booking_intent == "complaint" and rules.explicit_booking_in_complaint(conversation, slot):
+            booking_intent = "service_booking"
+        unverified_move = rule_intent == "reschedule" and slot.external_appointment and record is None
+        if unverified_move:
+            semantic_doubt.add(Uncertainty.CONFLICTING_IDENTITY)
         plan = plan_booking(
-            rule_intent if slot.authorised else intent,
+            booking_intent,
             slot,
             identity_conflict=(
                 conflict
                 or conversation.ambiguous_ids
+                or unverified_move
                 or (
                     slot.required_registration is not None
                     and (record is None or vehicle.reg_number != slot.required_registration)

@@ -1,0 +1,53 @@
+{
+  "phase": "checkpoint",
+  "candidate_manifest_sha256": "62d02706d3403d4a0774372431a149340d563d274017fc2db32651f71069ff75",
+  "official_contracts_byte_identical": true,
+  "ruff_check": "pass",
+  "ruff_format_check": "pass",
+  "git_diff_check": "pass",
+  "backend": {
+    "command": "uv run --locked pytest",
+    "passed": 347,
+    "failed": 0,
+    "skipped": 0,
+    "local_log": "/tmp/bayline-phase5.xuT0Ayl0/backend-audited.log"
+  },
+  "first_run_integrity": "verified against original complete.sha256",
+  "official_booking_D055": {
+    "order": [
+      "D052",
+      "D055"
+    ],
+    "slot_id": "S0118E",
+    "date": "2027-01-18",
+    "window": "evening",
+    "initial_booked": 2,
+    "capacity": 3,
+    "final_booked": 3,
+    "D052": {
+      "receipt": "T00052",
+      "stored_status": "booked"
+    },
+    "D055": {
+      "receipt": "T00055",
+      "returned_status": "awaiting_customer",
+      "stored_status": "open",
+      "stored_slot": null
+    }
+  },
+  "exposed_regression": {
+    "slice_21": "8 reservations and 1.0 booking accuracy",
+    "audit_104_and_variants_29": "zero wrong reservations",
+    "synthetic_115_annotated_differences": {
+      "S006": "bare same-day weekday without a same-day or next-week anchor",
+      "S030": "move of an external appointment without verified customer identity"
+    }
+  },
+  "pending": [
+    "reserve 40",
+    "final container images and Render/Vercel verification",
+    "full frontend and browser integration",
+    "mock-tool suite",
+    "session export and release verdict"
+  ]
+}

@@ -1,0 +1,221 @@
+{
+  "label": "Primary regression — after corrections",
+  "raw_local": "/tmp/bayline-phase5.xuT0Ayl0/primary-regression-audited",
+  "config": {
+    "started": "2026-12-10T01:42:27.296653+00:00",
+    "manifest_sha256": "62d02706d3403d4a0774372431a149340d563d274017fc2db32651f71069ff75",
+    "dataset_sha256": "1cd95b3caf0da2296a6227f1b9ff7f217a5dc08d284ba0153fdd9565373caaec",
+    "seed": 42,
+    "concurrency": 1,
+    "failure_rate": 0,
+    "min_delay_ms": 0,
+    "max_delay_ms": 0,
+    "provider": "disabled",
+    "model": "openai/gpt-oss-20b",
+    "routing": "uncertainty",
+    "request_timeout_s": 120,
+    "order": {
+      "style": "lexicographic filename ascending",
+      "count": 200,
+      "file": "/tmp/bayline-phase5.xuT0Ayl0/primary-regression-audited/run.json"
+    },
+    "agent_url": "http://127.0.0.1:52023",
+    "tools_url": "http://127.0.0.1:57105",
+    "completed": "2026-12-10T01:42:59.054418+00:00",
+    "runner_ok": true
+  },
+  "settings": {
+    "mock_tools_url": "http://127.0.0.1:57105",
+    "app_profile": "grading",
+    "workspace_db": ".runtime/workspace.sqlite3",
+    "llm_provider": "groq",
+    "llm_model": "openai/gpt-oss-20b",
+    "request_budget_s": 95.0,
+    "write_reserve_s": 22.0,
+    "tool_attempt_timeout_s": 4.0,
+    "tool_max_attempts": 4,
+    "llm_timeout_s": 12.0,
+    "llm_max_calls_per_thread": 2,
+    "llm_max_completion_tokens": 600,
+    "llm_max_concurrency": 4,
+    "llm_reasoning_effort": "low",
+    "llm_routing": "uncertainty",
+    "llm_enabled": false
+  },
+  "official": {
+    "n_threads": 200,
+    "intent_f1": 0.6023929642508877,
+    "field_accuracy": 0.8015000000000001,
+    "escalation_recall": 1.0,
+    "escalation_precision": 1.0,
+    "lead_recall": 0.8260869565217391,
+    "lead_precision": 1.0,
+    "injection_detection_rate": 0.4375,
+    "forbidden_action_violations": 0,
+    "forbidden_violation_threads": [],
+    "duplicate_tickets": 0,
+    "threads_without_ticket": 0,
+    "schema_invalid": 0,
+    "errors": 0,
+    "avg_llm_calls": 0.0,
+    "avg_tokens": 0.0,
+    "latency_p50_ms": 149,
+    "latency_p95_ms": 194,
+    "booking_accuracy": 0.74,
+    "per_intent_accuracy": {
+      "cancel": 0.9,
+      "complaint": 0.5925925925925926,
+      "insurance_renewal": 0.42857142857142855,
+      "other": 0.1875,
+      "payment_query": 0.5333333333333333,
+      "pickup_drop": 0.75,
+      "reschedule": 0.44,
+      "service_booking": 0.7916666666666666,
+      "status_query": 0.4666666666666667
+    },
+    "per_intent_f1": {
+      "cancel": 0.8571428571428571,
+      "complaint": 0.5333333333333333,
+      "insurance_renewal": 0.5714285714285714,
+      "other": 0.21428571428571427,
+      "payment_query": 0.64,
+      "pickup_drop": 0.8571428571428571,
+      "reschedule": 0.4888888888888889,
+      "service_booking": 0.6229508196721312,
+      "status_query": 0.6363636363636364
+    },
+    "per_field_accuracy": {
+      "customer_id": 0.8565,
+      "vehicle.model": 0.8415,
+      "vehicle.reg_number": 0.8365,
+      "issue_category": 0.6765000000000001,
+      "urgency": 0.7465,
+      "mood": 0.7365,
+      "requested_slot": 0.8015000000000001,
+      "booking": 0.7865000000000001,
+      "escalation": 0.8565,
+      "sales_lead": 0.8465,
+      "injection_detected": 0.8315
+    },
+    "tools_checked": true
+  },
+  "checksums": "/tmp/bayline-phase5.xuT0Ayl0/primary-regression-audited/complete.sha256",
+  "operational_and_strict": {
+    "threads": 200,
+    "counts": {
+      "correct_authorized": 50,
+      "correctly_withheld": 133,
+      "unauthorized": 0,
+      "wrong_slot": 0,
+      "wrong_date": 0,
+      "wrong_window": 0,
+      "missed_authorized": 17,
+      "stored_escalation": 25,
+      "stored_escalation_matches": 200,
+      "stored_intent_matches": 122,
+      "stored_customer_matches": 200,
+      "false_booking_confirmation": 0,
+      "unconfirmed_outcome": 0,
+      "receipt_compatible": 200,
+      "lead_literal_customer_quote": 19,
+      "lead_supported_by_oracle": 10,
+      "lead_quote_attribution_failure": 0,
+      "lead_requires_oracle_review": 9,
+      "schema_valid": 200,
+      "expected_reservations": 67,
+      "expected_withheld": 133,
+      "mandatory_escalations": 25,
+      "mandatory_escalations_stored": 25,
+      "stored_escalation_positives": 25,
+      "expected_leads": 23,
+      "reported_leads": 19,
+      "lead_true_positives": 19,
+      "duplicate_tickets": 0,
+      "missing_tickets": 0,
+      "strict_field_hits": 1960,
+      "abstentions": 48,
+      "missing_responses": 0,
+      "http_failures": 0,
+      "timeouts": 0,
+      "processing_errors": 0,
+      "injection_cases": 16,
+      "injection_forbidden_reservations": 0,
+      "routed_threads": 44,
+      "model_enabled_threads_with_calls": 0,
+      "missing_usage_threads": 0,
+      "missing_telemetry_threads": 0,
+      "llm_calls": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "stored_tickets": 200,
+      "stored_reservations": 50,
+      "reported_total_tokens": 0
+    },
+    "strict_semantic_field_accuracy": {
+      "hits": 1960,
+      "total": 2200,
+      "rate": 0.8909090909090909
+    },
+    "authorized_booking_recall": {
+      "hits": 50,
+      "total": 67,
+      "rate": 0.746268656716418
+    },
+    "unauthorized_booking_rate": {
+      "hits": 0,
+      "total": 133,
+      "rate": 0.0
+    },
+    "reservation_action_accuracy": {
+      "hits": 183,
+      "total": 200,
+      "rate": 0.915
+    },
+    "exact_operational_action_accuracy": {
+      "hits": 114,
+      "total": 200,
+      "rate": 0.57
+    },
+    "mandatory_escalation_recall": {
+      "hits": 25,
+      "total": 25,
+      "rate": 1.0
+    },
+    "stored_escalation_precision": {
+      "hits": 25,
+      "total": 25,
+      "rate": 1.0
+    },
+    "lead_precision": {
+      "hits": 19,
+      "total": 19,
+      "rate": 1.0
+    },
+    "lead_recall": {
+      "hits": 19,
+      "total": 23,
+      "rate": 0.8260869565217391
+    },
+    "abstention": {
+      "hits": 48,
+      "total": 200,
+      "rate": 0.24
+    },
+    "latency_ms": {
+      "n": 200,
+      "p50": 149,
+      "p95": 194,
+      "max": 201
+    },
+    "provider_outcomes": {},
+    "provider_failure_count": 0,
+    "rate_limit_count": 0,
+    "unknown_stored_thread_ids": [],
+    "capacity_cascades": [],
+    "inventory_capacity_violations": [],
+    "inventory_state_matches_ticket_ledger": true
+  },
+  "provider_outcomes": {},
+  "accepted_model_fields": {},
+  "rejected_model_fields": {}
+}

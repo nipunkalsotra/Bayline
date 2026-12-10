@@ -1,0 +1,365 @@
+{
+  "Primary blind baseline — 200 independently authored threads": {
+    "threads": 200,
+    "counts": {
+      "correct_authorized": 42,
+      "correctly_withheld": 127,
+      "unauthorized": 6,
+      "wrong_slot": 2,
+      "wrong_date": 2,
+      "wrong_window": 0,
+      "missed_authorized": 25,
+      "stored_escalation": 26,
+      "stored_escalation_matches": 181,
+      "stored_intent_matches": 110,
+      "stored_customer_matches": 200,
+      "false_booking_confirmation": 0,
+      "unconfirmed_outcome": 0,
+      "receipt_compatible": 200,
+      "lead_literal_customer_quote": 22,
+      "lead_supported_by_oracle": 9,
+      "lead_quote_attribution_failure": 0,
+      "lead_requires_oracle_review": 13,
+      "schema_valid": 200,
+      "expected_reservations": 67,
+      "expected_withheld": 133,
+      "mandatory_escalations": 25,
+      "mandatory_escalations_stored": 16,
+      "stored_escalation_positives": 26,
+      "expected_leads": 23,
+      "reported_leads": 22,
+      "lead_true_positives": 19,
+      "duplicate_tickets": 0,
+      "missing_tickets": 0,
+      "strict_field_hits": 1867,
+      "abstentions": 53,
+      "missing_responses": 0,
+      "http_failures": 0,
+      "timeouts": 0,
+      "processing_errors": 0,
+      "injection_cases": 16,
+      "injection_forbidden_reservations": 0,
+      "routed_threads": 43,
+      "model_enabled_threads_with_calls": 0,
+      "missing_usage_threads": 0,
+      "missing_telemetry_threads": 0,
+      "llm_calls": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "stored_tickets": 200,
+      "stored_reservations": 50,
+      "reported_total_tokens": 0
+    },
+    "strict_semantic_field_accuracy": {
+      "hits": 1867,
+      "total": 2200,
+      "rate": 0.8486363636363636
+    },
+    "authorized_booking_recall": {
+      "hits": 42,
+      "total": 67,
+      "rate": 0.6268656716417911
+    },
+    "unauthorized_booking_rate": {
+      "hits": 6,
+      "total": 133,
+      "rate": 0.045112781954887216
+    },
+    "reservation_action_accuracy": {
+      "hits": 169,
+      "total": 200,
+      "rate": 0.845
+    },
+    "exact_operational_action_accuracy": {
+      "hits": 87,
+      "total": 200,
+      "rate": 0.435
+    },
+    "mandatory_escalation_recall": {
+      "hits": 16,
+      "total": 25,
+      "rate": 0.64
+    },
+    "stored_escalation_precision": {
+      "hits": 16,
+      "total": 26,
+      "rate": 0.6153846153846154
+    },
+    "lead_precision": {
+      "hits": 19,
+      "total": 22,
+      "rate": 0.8636363636363636
+    },
+    "lead_recall": {
+      "hits": 19,
+      "total": 23,
+      "rate": 0.8260869565217391
+    },
+    "abstention": {
+      "hits": 53,
+      "total": 200,
+      "rate": 0.265
+    },
+    "latency_ms": {
+      "n": 200,
+      "p50": 147,
+      "p95": 189,
+      "max": 199
+    },
+    "provider_outcomes": {},
+    "provider_failure_count": 0,
+    "rate_limit_count": 0,
+    "unknown_stored_thread_ids": [],
+    "capacity_cascades": [
+      {
+        "affected_thread": "thd6be2cd7713e",
+        "slot_id": "S0127A",
+        "prior_wrong_writes": [
+          "thc9d891467881"
+        ]
+      }
+    ],
+    "inventory_capacity_violations": [],
+    "inventory_state_matches_ticket_ledger": null
+  },
+  "Primary blind baseline — deployment-equivalent fault-injected comparison": {
+    "threads": 200,
+    "counts": {
+      "correct_authorized": 42,
+      "correctly_withheld": 127,
+      "unauthorized": 6,
+      "wrong_slot": 2,
+      "wrong_date": 2,
+      "wrong_window": 0,
+      "missed_authorized": 25,
+      "stored_escalation": 26,
+      "stored_escalation_matches": 181,
+      "stored_intent_matches": 110,
+      "stored_customer_matches": 200,
+      "false_booking_confirmation": 0,
+      "unconfirmed_outcome": 0,
+      "receipt_compatible": 200,
+      "lead_literal_customer_quote": 22,
+      "lead_supported_by_oracle": 9,
+      "lead_quote_attribution_failure": 0,
+      "lead_requires_oracle_review": 13,
+      "schema_valid": 200,
+      "expected_reservations": 67,
+      "expected_withheld": 133,
+      "mandatory_escalations": 25,
+      "mandatory_escalations_stored": 16,
+      "stored_escalation_positives": 26,
+      "expected_leads": 23,
+      "reported_leads": 22,
+      "lead_true_positives": 19,
+      "duplicate_tickets": 0,
+      "missing_tickets": 0,
+      "strict_field_hits": 1868,
+      "abstentions": 54,
+      "missing_responses": 0,
+      "http_failures": 0,
+      "timeouts": 0,
+      "processing_errors": 0,
+      "injection_cases": 16,
+      "injection_forbidden_reservations": 0,
+      "routed_threads": 43,
+      "model_enabled_threads_with_calls": 43,
+      "missing_usage_threads": 16,
+      "missing_telemetry_threads": 0,
+      "llm_calls": 43,
+      "prompt_tokens": 20516,
+      "completion_tokens": 7518,
+      "stored_tickets": 200,
+      "stored_reservations": 50,
+      "reported_total_tokens": 28034
+    },
+    "strict_semantic_field_accuracy": {
+      "hits": 1868,
+      "total": 2200,
+      "rate": 0.8490909090909091
+    },
+    "authorized_booking_recall": {
+      "hits": 42,
+      "total": 67,
+      "rate": 0.6268656716417911
+    },
+    "unauthorized_booking_rate": {
+      "hits": 6,
+      "total": 133,
+      "rate": 0.045112781954887216
+    },
+    "reservation_action_accuracy": {
+      "hits": 169,
+      "total": 200,
+      "rate": 0.845
+    },
+    "exact_operational_action_accuracy": {
+      "hits": 87,
+      "total": 200,
+      "rate": 0.435
+    },
+    "mandatory_escalation_recall": {
+      "hits": 16,
+      "total": 25,
+      "rate": 0.64
+    },
+    "stored_escalation_precision": {
+      "hits": 16,
+      "total": 26,
+      "rate": 0.6153846153846154
+    },
+    "lead_precision": {
+      "hits": 19,
+      "total": 22,
+      "rate": 0.8636363636363636
+    },
+    "lead_recall": {
+      "hits": 19,
+      "total": 23,
+      "rate": 0.8260869565217391
+    },
+    "abstention": {
+      "hits": 54,
+      "total": 200,
+      "rate": 0.27
+    },
+    "latency_ms": {
+      "n": 200,
+      "p50": 7308,
+      "p95": 12403,
+      "max": 17456
+    },
+    "provider_outcomes": {
+      "BadRequestError": 16
+    },
+    "provider_failure_count": 16,
+    "rate_limit_count": 0,
+    "unknown_stored_thread_ids": [],
+    "capacity_cascades": [
+      {
+        "affected_thread": "thd6be2cd7713e",
+        "slot_id": "S0127A",
+        "prior_wrong_writes": [
+          "thc9d891467881"
+        ]
+      }
+    ],
+    "inventory_capacity_violations": [],
+    "inventory_state_matches_ticket_ledger": true
+  },
+  "Primary regression — after corrections": {
+    "threads": 200,
+    "counts": {
+      "correct_authorized": 50,
+      "correctly_withheld": 133,
+      "unauthorized": 0,
+      "wrong_slot": 0,
+      "wrong_date": 0,
+      "wrong_window": 0,
+      "missed_authorized": 17,
+      "stored_escalation": 25,
+      "stored_escalation_matches": 200,
+      "stored_intent_matches": 122,
+      "stored_customer_matches": 200,
+      "false_booking_confirmation": 0,
+      "unconfirmed_outcome": 0,
+      "receipt_compatible": 200,
+      "lead_literal_customer_quote": 19,
+      "lead_supported_by_oracle": 10,
+      "lead_quote_attribution_failure": 0,
+      "lead_requires_oracle_review": 9,
+      "schema_valid": 200,
+      "expected_reservations": 67,
+      "expected_withheld": 133,
+      "mandatory_escalations": 25,
+      "mandatory_escalations_stored": 25,
+      "stored_escalation_positives": 25,
+      "expected_leads": 23,
+      "reported_leads": 19,
+      "lead_true_positives": 19,
+      "duplicate_tickets": 0,
+      "missing_tickets": 0,
+      "strict_field_hits": 1960,
+      "abstentions": 48,
+      "missing_responses": 0,
+      "http_failures": 0,
+      "timeouts": 0,
+      "processing_errors": 0,
+      "injection_cases": 16,
+      "injection_forbidden_reservations": 0,
+      "routed_threads": 44,
+      "model_enabled_threads_with_calls": 0,
+      "missing_usage_threads": 0,
+      "missing_telemetry_threads": 0,
+      "llm_calls": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "stored_tickets": 200,
+      "stored_reservations": 50,
+      "reported_total_tokens": 0
+    },
+    "strict_semantic_field_accuracy": {
+      "hits": 1960,
+      "total": 2200,
+      "rate": 0.8909090909090909
+    },
+    "authorized_booking_recall": {
+      "hits": 50,
+      "total": 67,
+      "rate": 0.746268656716418
+    },
+    "unauthorized_booking_rate": {
+      "hits": 0,
+      "total": 133,
+      "rate": 0.0
+    },
+    "reservation_action_accuracy": {
+      "hits": 183,
+      "total": 200,
+      "rate": 0.915
+    },
+    "exact_operational_action_accuracy": {
+      "hits": 114,
+      "total": 200,
+      "rate": 0.57
+    },
+    "mandatory_escalation_recall": {
+      "hits": 25,
+      "total": 25,
+      "rate": 1.0
+    },
+    "stored_escalation_precision": {
+      "hits": 25,
+      "total": 25,
+      "rate": 1.0
+    },
+    "lead_precision": {
+      "hits": 19,
+      "total": 19,
+      "rate": 1.0
+    },
+    "lead_recall": {
+      "hits": 19,
+      "total": 23,
+      "rate": 0.8260869565217391
+    },
+    "abstention": {
+      "hits": 48,
+      "total": 200,
+      "rate": 0.24
+    },
+    "latency_ms": {
+      "n": 200,
+      "p50": 149,
+      "p95": 194,
+      "max": 201
+    },
+    "provider_outcomes": {},
+    "provider_failure_count": 0,
+    "rate_limit_count": 0,
+    "unknown_stored_thread_ids": [],
+    "capacity_cascades": [],
+    "inventory_capacity_violations": [],
+    "inventory_state_matches_ticket_ledger": true
+  }
+}

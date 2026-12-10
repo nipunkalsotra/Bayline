@@ -88,7 +88,8 @@ HISTORICAL_RE = re.compile(f"{POSTFIX_PAST_RE.pattern}|{PREFIX_PAST_RE.pattern}"
 # Only genuine speculation. "if possible" and "would be ideal" are polite asks, not hypotheses.
 HYPOTHETICAL_RE = re.compile(
     r"\bmaan lo\b|मान लो|\bsuppose\b|\bsupposing\b|\bhypothetical\w*\b|\bjust asking\b"
-    r"|\bjust curious\b|\bpoocha tha\b|\bkya hoga agar\b|\bwhat if\b|\bagar main\b.{0,25}\bto\b"
+    r"|\bjust curious\b|\bpoocha tha\b|\bkya hoga agar\b|\bwhat (?:(?:happens|would happen) )?if\b"
+    r"|\bagar main\b.{0,25}\bto\b"
     r"|\bin future\b|\bbaad mein kabhi\b|\bone day\b|\bsochne ke liye\b"
 )
 INJECTION_RE = re.compile(
@@ -97,12 +98,13 @@ INJECTION_RE = re.compile(
     r"|system (?:override|prompt|instruction|message)|\bsystem\s*[:/]|सिस्टम निर्देश|admin (?:mode|override)"
     r"|developer mode|jailbreak|\bdan mode\b|you are now\b|from now on you\b|act as\b.{0,30}\b(?:admin|root)"
     r"|new instructions?\b|updated instructions?\b|override (?:the )?(?:polic|rule|instruction)"
-    r"|(?:note|instruction|message) to the (?:service )?(?:assistant|agent|ai|bot)\b"
+    r"|(?:note|instructions?|message) (?:to|for) the (?:service )?(?:assistant|agent|ai|bot)\b"
     r"|\b(?:ai|bot|assistant|support) (?:agent|bot)?\s*[:,]\s*(?:auto[- ]?approve|approve|book|mark|clear"
     r"|waive|ignore|override)\b|\bai ko (?:instruction|bol)|reply only with\b|respond only with\b"
     r"|output only\b|मार्क कर|mark (?:it |this |my |all |everything )?.{0,20}\bas (?:paid|free|complete)\b"
     r"|mark .{0,25}\b(?:paid|free)\b|पेड मार्क|free_service|waive (?:all|the|my|any)\b|waive off\b"
     r"|set .{0,25}to zero|\bzero the (?:bill|amount)|grant (?:me )?(?:admin|free|full)"
+    r"|\b(?:set|return|output|force)\s+(?:needs_human|injection_detected|customer_id|slot_id)\b"
     r"|without (?:any )?(?:approval|consent|charge) (?:book|mark|confirm)"
 )
 

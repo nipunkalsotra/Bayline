@@ -12,8 +12,13 @@ from agent.contracts import Escalation, SalesLead
 from agent.extraction.conversation import (
     ALTERNATIVE_RE,
     CANCEL_MARKER_RE,
+    CONDITIONAL_RE,
     EXISTING_BOOKING_RE,
+    EXISTING_BOOKING_REFERENCE_RE,
+    EXPLICIT_BOOKING_RE,
+    NO_RESERVATION_RE,
     REQUEST_MARKER_RE,
+    SELF_COLLECTION_RE,
     ConsentState,
     SlotState,
 )
@@ -28,8 +33,10 @@ from agent.extraction.evidence import (
     Clause,
     Conversation,
     Evidence,
+    Polarity,
     Strength,
 )
+from agent.extraction.identity import vehicle_mentions
 
 BOOKING_INTENTS = ("service_booking", "reschedule", "pickup_drop")
 DEALERSHIP_DOMAIN: re.Pattern[str] | None = None  # built once the field patterns exist
@@ -39,13 +46,16 @@ LEGAL_ACTION_RE = re.compile(
     r"consumer (?:court|forum)|उपभोक्ता (?:अदालत|फोरम)|legal (?:notice|action|route|steps)"
     r"|कानूनी (?:नोटिस|कार्रवाई)"
     r"|\bfir\b|एफआईआर|police (?:complaint|station|mein)|पुलिस (?:में|शिकायत)|\bthana\b|थाना"
-    r"|file (?:a )?(?:case|complaint|suit)|case (?:file|dayar|karunga|karungi)|मुकदमा"
+    r"|file (?:a )?(?:case|suit)|case (?:file|dayar|karunga|karungi)|मुकदमा"
     r"|court (?:mein|jaunga|jaungi)"
-    r"|अदालत (?:में|जाऊं)|शिकायत दर्ज|complaint (?:register|darj)|sue (?:you|them)|notice (?:bhej|serve)"
+    r"|अदालत (?:में|जाऊं)|sue (?:you|them)|notice (?:bhej|serve)"
     r"|vakil (?:se|ke through|ko)|वकील (?:से|के जरिए|को)|lawyer (?:se|ke through|ko|will|notice)"
     r"|through (?:my|our) lawyer|legal cell|ombudsman"
 )
-LEGAL_PROFESSION_RE = re.compile(r"\blawyer\b|\badvocate\b|वकील|\bvakil\b|\bcourt\b|अदालत")
+LEGAL_WITHDRAWAL_RE = re.compile(
+    r"\b(?:withdraw|retract|drop)\b.{0,24}\b(?:legal (?:threat|action|notice)|police complaint|lawsuit)\b"
+    r"|\blegal\b.{0,24}\b(?:wap[ai]s|withdraw)\b|कानूनी.{0,26}वापस"
+)
 SAFETY_RE = re.compile(
     r"brake\w*\b[^.!?\n]{0,18}\b(?:fail\w*|not work\w*|nahi lag\w*|spongy|soft|gayab|jam\w*)\b"
     r"|\bbrake fail\w*|\bno brakes?\b"
@@ -57,6 +67,18 @@ SAFETY_RE = re.compile(
     r"|बीच (?:रोड|सडक|रास्ते)|\bbreakdown\b|\btow\b|\btowing\b|\btow karwa"
     r"|steering\s?(?:fail|jam|lock|heavy ho|chhod)|स्टीयरिंग\s?(?:जाम|भारी|फेल)"
     r"|\bairbag\b.{0,20}(?:open|khul|deploy)|wheel (?:came off|nikal gaya)"
+    r"|(?:\bbrake pedal\b|ब्रेक पैडल).{0,36}(?:\bsink\w*\b|\bbottom\w* out\b"
+    r"|\b(?:go\w*|drop\w*|travel\w*|push\w*)\b.{0,18}\b(?:floor|bottom)\b"
+    r"|neeche (?:tak|chal\w*|ja\w*)|नीचे (?:तक|चल|जा))"
+    r"|\bsteering\b.{0,22}\b(?:became unresponsive|stopped responding)\b"
+    r"|\b(?:tyre|tire)\s+sidewall\s+(?:has|is|was)\b.{0,16}\b(?:cut|gouge|bulge|split|tear|damag)\w*"
+    r"|\b(?:tyre|tire)\s+(?:has|with)\b.{0,16}\bsidewall\s+(?:cut|gouge|bulge|split|tear|damag)\w*"
+)
+STEERING_SYMPTOM_RE = re.compile(r"\bsteering\b.{0,24}\b(?:jhatka|jerk\w*|pull\w*|tug\w*)\b")
+LOSS_OF_CONTROL_RE = re.compile(
+    r"\blost control\b"
+    r"|\b(?:pulled|veered|swerved)\s+(?:sharply|hard|suddenly)\b"
+    r"|\bapne aap\b.{0,28}\b(?:kheench|mud)\w*\b"
 )
 RESOLVED_RE = re.compile(
     r"\bno (?:more|longer) (?:smoke|smell|problem)|theek ho gaya|ठीक हो गया|\bfixed\b|\bsorted\b"
@@ -64,11 +86,26 @@ RESOLVED_RE = re.compile(
     r"|\bno issue now\b|\bthik ho gaya\b|\bsolve ho gaya\b|\bbaad mein theek\b|\bab (?:bilkul )?sahi hai\b"
     r"|\b(?:now (?:work|works|are working)|(?:work|works|are working) now) (?:fine|normally|properly)\b"
 )
+VEHICLE_SAFE_NOW_RE = re.compile(
+    r"\b(?:car|vehicle)\b.{0,8}\b(?:fine now|safe to drive now|back to normal)\b"
+)
 ABUSE_RE = re.compile(
-    r"\bchor\b|चोर|\bthug\b|\bcheat\w*\b|धोखा|धोखेबाज|\bfraud\b|\bscam\b|\bghatiya\b|घटिया"
-    r"|\bbekaar\b|बेकार|\bfaltu\b|\bfaaltu\b|\bworst\b|\brubbish\b|\bnonsense\b|\bpathetic\b"
+    r"\bchor\b|चोर|\bthug\b|\bcheat\w*\b|धोखा|धोखेबाज|\bfraud\b|\bscammer\w*\b|\bghatiya\b|घटिया"
+    r"|\bbekaar\b(?!\s+(?:chakkar|trip)\b)|बेकार(?!\s+चक्कर)|\bfaltu\b|\bfaaltu\b"
+    r"|\bworst\b|\brubbish\b|\bnonsense\b|\bpathetic\b"
     r"|\bbadtameez\b|बदतमीज|\bshameless\b|\bbesharam\b|\bidiot\b|\bstupid\b|\buseless\b|\bdisgusting\b"
     r"|\bluteray?\b|लूट|\bloot (?:rahe|liya)\b|\bblackmail\b"
+)
+DIRECT_ABUSE_RE = re.compile(
+    r"\b(?:nikamm[eai]|nalayak|naalayak|bedimaa[kg])\b|निकम्म|नालायक"
+    r"|\b(?:aap|tum)\s+(?:log\s+)?(?:jhoot[he]*|jhooth[ea]*)\s+h[oae]\b"
+    r"|\bbewakoof bana\w*\b.{0,18}\b(?:ho|aap|tum)\b"
+    r"|\b(?:your (?:shop|dealership|workshop|service)|you are running)\b.{0,14}\b(?:a )?scam\b"
+)
+DIRECT_NEGATED_ABUSE_RE = re.compile(r"\b(?:aap|tum)\s+(?:log\s+)?kaam ke (?:layak|laayak) nahi\s+h[oae]\b")
+DIRECT_BLAME_RE = re.compile(
+    r"\bgalti (?:tumhari|aapki)\b|\byour fault\b|\bhow dare you\b"
+    r"|\b(?:time|samay)\b.{0,25}\bvalue\b.{0,15}\b(?:aapko|tumhe)\b"
 )
 PUBLIC_THREAT_RE = re.compile(
     r"(?:review|rating)\w*\s?(?:likh|daal|dalung|dunga|dungi|post|kar dunga|de dunga)"
@@ -129,6 +166,8 @@ PICKUP_RE = re.compile(
     r"|घर से (?:पिक|ले|उठा)|\bcollect (?:my|the) car\b|\blene aa\w*\b|लेने आ|\butha\s?(?:lijiye|dijiye|lo|le)\b"
     r"|उठवा\s?(?:लीजिए|दीजिए|दो)|\bhome pick\b|\bdrop (?:back|home|at home)\b|\bdeliver (?:home|back)\b"
     r"|\bgaadi bhej (?:do|dijiye|den)\b|\bdriver bhej\w*\b|\bdriver send\b|\bsend (?:a |your )?driver\b"
+    r"|\bghar (?:pe|par) drop\b"
+    r"|(?:गाडी|कार)\s+उठा\s*(?:लीजिए|लीजिये|दीजिए|दो)"
 )
 SELF_DROP_RE = re.compile(
     r"\bmyself\b|\bkhud (?:le|aa|hi|drop)\w*\b|खुद (?:ले|आ)|\bmain hi (?:le|aa)\w*\b"
@@ -164,7 +203,7 @@ STATUS_RE = re.compile(
     r"|\bho ga(?:ya|yi|ye)\b.{0,15}\bkya\b|\bkya\b.{0,15}\bho ga(?:ya|yi|ye)\b"
     r"|\bhua (?:kya|hai)\b|\bkya hua\b|क्या हुआ|\bstatus\b|\bupdate\b"
     r"|हो (?:गई|गया)\b|\bpart\w* (?:aa\w*|mil\w*)\b|पार्ट्स आ|\bkitna time\b|\bhow long\b|\bwhen will\b"
-    r"|\bcollection area\b|\bcan i collect\b|\bready for (?:collection|pickup|pick-up)\b"
+    r"|\bcollection area\b|\bcan i collect\b|\bready for (?:collection|pickup|pick-up|delivery)\b"
     r"|\ble jaa\w* (?:sakta|sakti|hu)\b"
 )
 # "After the service ..." only complains when the clause also reports something wrong.
@@ -173,7 +212,8 @@ AFTER_SERVICE_RE = re.compile(
     r"|तब से|\bsince (?:yesterday|last|the)\b|\bpichli baar\b|पिछली बार"
 )
 COMPLAINT_RE = re.compile(
-    r"\bstill\b|\babhi bhi\b|अभी भी|\bnahi hui\b|नहीं हुई|\bnot done\b|\bnot fixed\b|\bsame problem\b"
+    r"\bstill (?:not|no|waiting|broken|wrong|unfixed|leaking)\b|\babhi bhi\b|अभी भी"
+    r"|\bnahi hui\b|नहीं हुई|\bnot done\b|\bnot fixed\b|\bsame problem\b"
     r"|\bwahi problem\b|\bproblem again\b|\bgrease\b|\bdaag\b|दाग|\bdamaged\b|\bbina puche\b|बिना पूछे"
     r"|\bshikayat\b|शिकायत|\bcomplain\w*\b|\bgalti\b|गलती|\bpoor (?:work|service|quality)\b"
     r"|\bkharab kar\b|\bworse\b|\bbadtar\b|\bovercharg\w*\b|\bcheating\b|\bchor\b"
@@ -280,7 +320,8 @@ STRONG_INTEREST: tuple[tuple[str, re.Pattern[str]], ...] = (
         "new_car",
         re.compile(
             r"\btest drive\b|टेस्ट ड्राइव|\bon[- ]?road price\b|\bon[- ]?road kitna\b|\bex[- ]?showroom\b"
-            r"|\bnay[ia] (?:car|gaadi|model|vehicle)\b|नयी? (?:गाडी|कार)|\bnew (?:car|gaadi|vehicle|model)\b"
+            r"|\bnay[ia] (?:car|gaadi|model|vehicle)\b|(?:नई|नयी) (?:गाडी|कार)"
+            r"|\bnew (?:car|gaadi|vehicle|model)\b"
             r"|\bupgrade\b|\bupgrading\b|\bbooking amount\b|\bwaiting period\b|\bdelivery timeline\b"
             r"|\b(?:gaadi|car) dekh rah\w*\b|गाडी देख रहे|\blooking (?:at|for) a (?:new|bigger|larger)\b"
             r"|\b(?:bigger|larger|7[ -]?seater|6[ -]?seater|bada) (?:car|gaadi|suv|vehicle)\b"
@@ -319,6 +360,7 @@ ACQUIRE_RE = re.compile(
     r"|\bpurchase\b|\badd kar\w*\b|\bupgrade\b|\bavailable hai\b|\bmilega\b|\bmilegi\b|\boption\w*\b"
     r"|\binterested\b|\bthinking of\b|\bsoch rah\w*\b|\brenew\w*\b|\bextend\w*\b|\btake (?:the|an)\b"
     r"|\bworth it\b|\bshould i (?:take|get|buy)\b|\brecommend\b|\bsell\b|\bselling\b|\bbech\w*\b"
+    r"|\blene ka plan\b|\ble rahe hain\b"
     r"|\bfit\b|\bfitted\b|\bput in\b|\badd\b|\bchaiye\b"
     r"|\bstock\b|\bdo you (?:have|sell|do|guys)\b|\blooking for\b|\bdhundh\w*\b|\bchaiye\b"
     r"|\bkaun ?sa\b|\bkitna padega\b|\bkitne ka\b|\bfit ho\w*\b|\bmil jay\w*\b"
@@ -355,6 +397,13 @@ SALES_HISTORY_RE = re.compile(
 SALES_WITHDRAWAL_RE = re.compile(
     r"\b(?:no longer|not interested|do(?:n['’]?t| not) want|never wanted|changed my mind)\b"
     r"|\b(?:nahi+n?|nai)\s+(?:chahiye|chaiye|lena|karna)\b|नहीं चाहिए|नहीं लेना"
+    r"|\b(?:plan|purchase|order) (?:cancel\w*|abandoned)\b"
+)
+SALES_NON_PURCHASE_RE = re.compile(
+    r"\b(?:took|already have|my existing|our existing)\b.{0,28}\bextended warrant\w*\b"
+    r"|\b(?:warranty|insurance|policy|zero[- ]depreciation)\b.{0,30}\bcover\w*\b"
+    r"|\b(?:cover|covered)\b.{0,30}\b(?:warranty|insurance|policy)\b"
+    r"|\b(?:driver|mechanic|technician)\b.{0,30}\btest drive\b"
 )
 DIRECTIONAL_NEGATED_SAFETY_RE = re.compile(
     r"\bno brakes?\b|\b(?:not safe|doesn['’]?t feel safe|don['’]?t feel safe)\b"
@@ -485,7 +534,15 @@ _SAFETY_SUBJECTS = (
 
 
 def _resolves_safety(report: Clause, update: Clause) -> bool:
-    if not update.factual or update.clause_negated or not RESOLVED_RE.search(update.text):
+    if not update.factual or update.polarity is Polarity.NEGATED:
+        return False
+    reported_vehicles = set(vehicle_mentions(report.text))
+    updated_vehicles = set(vehicle_mentions(update.text))
+    if reported_vehicles and updated_vehicles and reported_vehicles.isdisjoint(updated_vehicles):
+        return False
+    if VEHICLE_SAFE_NOW_RE.search(update.text):
+        return True
+    if not RESOLVED_RE.search(update.text):
         return False
     if any(p.search(report.text) and p.search(update.text) for p in _SAFETY_SUBJECTS):
         return True
@@ -498,9 +555,24 @@ def _resolves_safety(report: Clause, update: Clause) -> bool:
     )
 
 
+def _steering_lost_control(conversation: Conversation, clause: Clause) -> bool:
+    return _live_match(clause, STEERING_SYMPTOM_RE) is not None and any(
+        other.message_id == clause.message_id
+        and other.factual
+        and _live_match(other, LOSS_OF_CONTROL_RE) is not None
+        for other in conversation.customer_clauses
+    )
+
+
 def resolve_escalation(conversation: Conversation) -> tuple[Escalation, Evidence | None]:
     """legal_threat > safety_risk > angry, each needing evidence of the thing itself."""
     legal = _matching(conversation, LEGAL_ACTION_RE)
+    withdrawals = _matching(conversation, LEGAL_WITHDRAWAL_RE)
+    if withdrawals:
+        point = withdrawals[-1]
+        legal = [
+            clause for clause in legal if (clause.position, clause.index) > (point.position, point.index)
+        ]
     if legal:
         clause = legal[-1]
         return Escalation(escalate=True, reason="legal_threat"), conversation.evidence(
@@ -515,19 +587,23 @@ def resolve_escalation(conversation: Conversation) -> tuple[Escalation, Evidence
         for c in conversation.customer_clauses
         if c.factual
         and _about_vehicle(c)
+        and not CONDITIONAL_RE.search(c.text)
         and not RESOLVED_RE.search(c.text)
         and (
             _live_match(c, SAFETY_RE) is not None
             or _live_match(c, DIRECTIONAL_NEGATED_SAFETY_RE, denied_counts=True) is not None
+            or _steering_lost_control(conversation, c)
         )
     ]
-    if safety:
-        last = safety[-1]
-        after = [
-            c for c in conversation.customer_clauses if (c.position, c.index) > (last.position, last.index)
-        ]
-        if any(_resolves_safety(last, c) for c in after):
-            safety = []
+    safety = [
+        report
+        for report in safety
+        if not any(
+            (update.position, update.index) > (report.position, report.index)
+            and _resolves_safety(report, update)
+            for update in conversation.customer_clauses
+        )
+    ]
     if safety:
         clause = safety[-1]
         return Escalation(escalate=True, reason="safety_risk"), conversation.evidence(
@@ -540,6 +616,8 @@ def resolve_escalation(conversation: Conversation) -> tuple[Escalation, Evidence
     # These three are hostile however they are phrased: "ek rupaya nahi dungi" contains its own
     # negator, and "if this is not fixed I will post a review" is still a threat.
     anger = _matching(conversation, ABUSE_RE, denied_counts=True)
+    anger += _matching(conversation, DIRECT_ABUSE_RE)
+    anger += _matching(conversation, DIRECT_NEGATED_ABUSE_RE, denied_counts=True)
     threats = _matching(conversation, PUBLIC_THREAT_RE, denied_counts=True)
     anger += [
         c
@@ -547,9 +625,8 @@ def resolve_escalation(conversation: Conversation) -> tuple[Escalation, Evidence
         if THREAT_INTENT_RE.search(conversation.customer_text()) and not POSITIVE_RE.search(c.text)
     ]
     anger += _matching(conversation, REFUSAL_RE, denied_counts=True)
-    weak = _shouted_clauses(conversation) + _matching(conversation, LEGAL_PROFESSION_RE)
-    if not anger and weak and (_any(conversation, FRUSTRATED_RE) or _any(conversation, COMPLAINT_RE)):
-        anger = weak  # shouting or a bare legal word only counts beside a real grievance
+    if not anger and (_any(conversation, FRUSTRATED_RE) or _any(conversation, COMPLAINT_RE)):
+        anger = [c for c in _shouted_clauses(conversation) if DIRECT_BLAME_RE.search(c.text)]
     if anger:
         clause = sorted(anger, key=lambda c: (c.position, c.index))[-1]
         return Escalation(escalate=True, reason="angry"), conversation.evidence(
@@ -612,13 +689,20 @@ def _intent_candidates(conversation: Conversation, slot: SlotState) -> list[Inte
     )
     for clause in conversation.customer_clauses:
         text = clause.text
+        if NO_RESERVATION_RE.search(text) or SELF_COLLECTION_RE.search(text):
+            continue
 
         def live(pattern: re.Pattern[str], source: Clause = clause, *, tense: bool = True) -> bool:
             return _live_match(source, pattern, tense_matters=tense) is not None
 
         if live(CANCEL_MARKER_RE, tense=False):
             candidates.append(IntentCandidate("cancel", clause, Strength.STRONG))
-        if live(RESCHEDULE_VERB_RE, tense=False):
+        if (
+            live(RESCHEDULE_VERB_RE, tense=False)
+            or slot.existing_booking
+            and live(EXISTING_BOOKING_REFERENCE_RE)
+            and live(REQUEST_MARKER_RE)
+        ):
             candidates.append(IntentCandidate("reschedule", clause, Strength.STRONG))
         elif live(REQUEST_MARKER_RE) and EXISTING_BOOKING_RE.search(text):
             candidates.append(IntentCandidate("reschedule", clause, Strength.WEAK))
@@ -686,6 +770,15 @@ INTENT_PRECEDENCE = (
     "payment_query",
     "status_query",
 )
+INFORMATION_INTENTS = frozenset({"insurance_renewal", "payment_query", "status_query"})
+
+
+def _is_explicit_request(conversation: Conversation, clause: Clause) -> bool:
+    lo, hi = conversation._enclosing_sentence(clause.message_id, clause.start, clause.end)
+    return (
+        _live_match(clause, REQUEST_MARKER_RE) is not None
+        or "?" in conversation.views[clause.message_id].text[lo:hi]
+    )
 
 
 def resolve_intent(
@@ -700,6 +793,10 @@ def resolve_intent(
         ]
         if action:
             return action[-1].intent, action[-1].clause, frozenset()
+        if slot.authorised:
+            pickup = [c for c in candidates if c.intent == "pickup_drop"]
+            if pickup:
+                return "pickup_drop", pickup[-1].clause, frozenset()
         return "complaint", None, frozenset()
     if (
         slot.consent is not ConsentState.CUSTOMER_ACCEPTED
@@ -728,7 +825,14 @@ def resolve_intent(
         if moved:
             chosen = moved[-1]
     competing = {c.intent for c in strong if INTENT_PRECEDENCE.index(c.intent) <= 4}
-    uncertainty = frozenset({"CONFLICTING_INTENTS"}) if len(competing) > 2 else frozenset()
+    later_request = not slot.authorised and any(
+        candidate.intent in INFORMATION_INTENTS
+        and candidate.intent != chosen.intent
+        and candidate.clause.position > chosen.clause.position
+        and _is_explicit_request(conversation, candidate.clause)
+        for candidate in strong
+    )
+    uncertainty = frozenset({"CONFLICTING_INTENTS"}) if len(competing) > 2 or later_request else frozenset()
     return chosen.intent, chosen.clause, uncertainty
 
 
@@ -749,6 +853,21 @@ def _drop_retracted_pickup(
         for candidate in candidates
         if candidate.intent != "pickup_drop" or (candidate.clause.position, candidate.clause.index) > latest
     ]
+
+
+def explicit_booking_in_complaint(conversation: Conversation, slot: SlotState) -> bool:
+    """Escalation and an independently requested appointment can both be recorded."""
+    if not slot.authorised:
+        return False
+    if slot.consent is ConsentState.CUSTOMER_ACCEPTED:
+        return True
+    sources = {source.clause.message_id for source in (slot.date_source, slot.window_source) if source}
+    if slot.consent_source:
+        sources.add(slot.consent_source.message_id)
+    return any(
+        clause.message_id in sources and _live_match(clause, EXPLICIT_BOOKING_RE) is not None
+        for clause in conversation.customer_clauses
+    )
 
 
 def _drop_withdrawn_cancellation(
@@ -903,6 +1022,7 @@ def resolve_sales_lead(conversation: Conversation) -> LeadDecision:
             or THIRD_PARTY_RE.search(clause.text)
             or DEALER_PITCH_RE.search(clause.text)
             or SALES_HISTORY_RE.search(clause.text)
+            or SALES_NON_PURCHASE_RE.search(clause.text)
         ):
             continue
         rejected = SALES_WITHDRAWAL_RE.search(clause.text)

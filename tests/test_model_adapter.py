@@ -114,6 +114,76 @@ async def test_an_unsettled_thread_asks_once_and_the_answer_is_used(agent, agent
     assert provider.calls[0]["response_format"]["json_schema"]["strict"] is True
 
 
+async def test_a_new_question_in_another_request_family_can_use_the_model(
+    agent, agent_app, model_settings, tools_state
+):
+    provider = FakeProvider(
+        FakeResponse(
+            proposal_json(
+                intent="payment_query",
+                evidence=[says("intent", "What balance is outstanding on my repair invoice", "m2")],
+            ),
+            (102, 26),
+        )
+    )
+    agent_app.state.adapter = ModelAdapter(model_settings, client=provider)
+    body = thread(
+        [
+            {"text": "Please send me an insurance renewal quote."},
+            {"text": "What balance is outstanding on my repair invoice?"},
+        ]
+    )
+    response = await agent.post("/process", json=body)
+    assert response.status_code == 200
+    assert response.json()["intent"] == "payment_query"
+    assert response.json()["usage"] == {"llm_calls": 1, "prompt_tokens": 102, "completion_tokens": 26}
+    assert [row["slot_id"] for row in tools_state.TICKETS] == [None]
+
+
+async def test_one_clear_payment_question_skips_an_available_provider(agent, agent_app, model_settings):
+    provider = FakeProvider()
+    agent_app.state.adapter = ModelAdapter(model_settings, client=provider)
+    body = thread([{"text": "How much do I still owe on the service invoice?"}])
+    response = await agent.post("/process", json=body)
+    assert response.status_code == 200
+    assert response.json()["intent"] == "payment_query"
+    assert response.json()["usage"]["llm_calls"] == 0
+    assert provider.calls == []
+
+
+@pytest.mark.parametrize(
+    ("messages", "quote", "reason"),
+    [
+        (
+            ["What happens if the brakes fail?", "The brakes are working normally."],
+            "the brakes fail",
+            "safety_risk",
+        ),
+        (
+            ["I will file a case in consumer court.", "I retract my threat of legal action."],
+            "I will file a case in consumer court",
+            "legal_threat",
+        ),
+    ],
+)
+async def test_current_grounding_rejects_absent_or_withdrawn_escalation(
+    model_settings, messages, quote, reason
+):
+    provider = FakeProvider(
+        FakeResponse(
+            proposal_json(escalation_reason=reason, evidence=[says("escalation", quote)]),
+            (90, 21),
+        )
+    )
+    adapter = ModelAdapter(model_settings, client=provider)
+    grounded = await adapter.propose(
+        conversation(messages, now=WHEN), frozenset({"escalation"}), ModelUsage(), deadline()
+    )
+    assert grounded is not None
+    assert grounded.value("escalation") is None
+    assert "escalation" in grounded.rejected
+
+
 def test_the_prompt_carries_roles_ids_and_the_clock_but_not_phone_numbers():
     conv = conversation([{"text": "Service chahiye", "phone": "+919812012345"}], now=WHEN)
     prompt = render_prompt(conv, frozenset({"intent"}))

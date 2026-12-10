@@ -322,6 +322,20 @@ def _supports(conversation: Conversation, clause: Clause, name: str, value: Any)
     elif name == "mood":
         cues = _MOOD_CUES.get(value, ())
     elif name == "escalation":
+        later = [
+            other
+            for other in conversation.customer_clauses
+            if (other.position, other.index) > (clause.position, clause.index)
+        ]
+        if value == "safety_risk" and (
+            rules.CONDITIONAL_RE.search(clause.text)
+            or any(rules._resolves_safety(clause, other) for other in later)
+        ):
+            return False
+        if value == "legal_threat" and any(
+            rules._live_match(other, rules.LEGAL_WITHDRAWAL_RE) is not None for other in later
+        ):
+            return False
         cues = _ESCALATION_CUES.get(value, ())
     else:
         # Urgency is derived from the corrected deadline and mandatory escalation rules.
