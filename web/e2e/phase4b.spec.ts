@@ -196,7 +196,9 @@ test('real awaiting-customer, safety and sales-only outcomes keep distinct actio
   expect(waiting.booking_status).toBe('awaiting_customer')
   expect(waiting.ticket.booking.slot_id).toBeNull()
   await expect(side(page).getByText('Appointment not confirmed', { exact: true })).toBeVisible()
-  await expect(page.getByRole('complementary').getByText(/usual channel/)).toBeAttached()
+  // Candidate F: the generic follow-up became one reason-specific step (closed Sunday = unavailable).
+  expect(waiting.booking_reason).toBe('slot_unavailable')
+  await expect(page.getByRole('complementary').getByText(/requested time is full or not offered/).first()).toBeAttached()
   const awaitingWrites = await mockTickets(page)
   if (awaitingWrites) expect(awaitingWrites.at(-1)).toMatchObject({ ticket_id: waiting.receipt_id, slot_id: null })
 
@@ -278,6 +280,10 @@ test('real post-commit receipt replay and exhausted confirmations never duplicat
       expect(detail.confirmed_slot).toBeNull()
       await expect(side(page).getByText('Outcome unconfirmed — review required', { exact: true })).toBeVisible()
       await expect(side(page).getByText('Service booked', { exact: true })).toHaveCount(0)
+      // One truthful next step: reconcile the possibly committed write, never chase a new time.
+      await expect(side(page).getByText(/Reconcile it in your dealership system before contacting the customer/)).toBeVisible()
+      await expect(side(page).getByText('A suitable time or customer confirmation is still needed.')).toHaveCount(0)
+      await expect(page.getByText(/Confirm a suitable time with the customer/)).toHaveCount(0)
     }
     await side(page).getByText('Processing details', { exact: true }).click()
     await expect(side(page).getByTestId('processing-time')).toHaveText(formatDuration(detail.timings.total_ms))
@@ -427,4 +433,89 @@ test('offline inbox preserves the workspace and blocks imports until it reconnec
   await expect(inbox(page).getByText('Ready', { exact: true })).toBeVisible()
   await expect(inbox(page).getByRole('button', { name: 'Import chat' })).toBeEnabled()
   expect(await headers(page)).toEqual(old)
+})
+
+test('an ambiguous customer name keeps the requested time and never reserves inventory', async ({ page }) => {
+  await open(page)
+  const thread = fixture('PW-F-AMBIGUOUS', 'My name is Rahul Fernandes. Please book service on 27 January morning.', '+919000000011')
+  const before = await mockTickets(page)
+  await attach(page, thread)
+  const { run } = await submit(page)
+  const detail = await current(page, run.id)
+  expect(detail.ticket.customer_id).toBeNull()
+  expect(detail.ticket.requested_slot).toEqual({ date: '2027-01-27', window: 'morning' })
+  expect(detail.booking_status).toBe('awaiting_customer')
+  expect(detail.booking_reason).toBe('identity_unverified')
+  expect(detail.confirmed_slot).toBeNull()
+  expect(detail.ticket.needs_human).toBe(true)
+  await expect(side(page).getByText('Service booked', { exact: true })).toHaveCount(0)
+  await expect(side(page).getByText(/could not be matched to a single record, so nothing was reserved/).first()).toBeVisible()
+  const after = await mockTickets(page)
+  if (before && after) {
+    expect(after).toHaveLength(before.length + 1)
+    expect(after.at(-1)?.slot_id).toBeNull()
+  }
+})
+
+test('a repair-status question and a wait-time complaint are not routed to booking', async ({ page }) => {
+  await open(page)
+  for (const [id, text, intent, title] of [
+    ['PW-F-STATUS', 'Is my car ready? Please tell me the current repair status.', 'status_query', 'Service status enquiry'],
+    ['PW-F-COMPLAINT', 'The advisor made me wait an hour yesterday. I am disappointed with the service; please look into it.',
+      'complaint', 'Complaint'],
+  ] as const) {
+    await attach(page, fixture(id, text))
+    const { run } = await submit(page)
+    const detail = await current(page, run.id)
+    expect(detail.intent).toBe(intent)
+    expect(detail.booking_status).toBe('not_needed')
+    expect(detail.ticket.escalation.escalate).toBe(false)
+    await expect(page.locator(`[data-ticket="${detail.id}"]`)).toContainText(title)
+  }
+})
+
+test('Devanagari messages carry Hindi language metadata and Latin messages keep the page language', async ({ page }) => {
+  await open(page)
+  const hindi = 'मेरी गाड़ी मरम्मत के बाद तैयार है या नहीं?'
+  await attach(page, fixture('PW-F-HINDI', hindi))
+  const { run } = await submit(page)
+  await current(page, run.id)
+  const message = page.getByText(hindi, { exact: true })
+  await expect(message).toHaveAttribute('lang', 'hi')
+  await expect(message).toHaveAttribute('dir', 'auto')
+  await attach(page, fixture('PW-F-LATIN', 'Gaadi ready hai kya? Status bata dijiye.'))
+  const latin = await submit(page)
+  await current(page, latin.run.id)
+  await expect(page.getByText('Gaadi ready hai kya? Status bata dijiye.', { exact: true })).not.toHaveAttribute('lang', /.+/)
+})
+
+test('conditional, deferred and declined requests store no reservation; anger escalates; a plain request books', async ({ page }) => {
+  await open(page)
+  const turns = (id: string, texts: string[]): typeof booking => ({
+    ...booking, thread_id: id, messages: texts.map((text, index) => ({
+      ...booking.messages[0], id: `${id}-m${index}`, sender: 'customer', text,
+    })),
+  })
+  const cases = [
+    ['PW-FF-CONDITIONAL', ['Book a service on 28 January afternoon, but only if the insurance covers the repair.'], null, false],
+    ['PW-FF-DEFERRED', ['28 January dopahar service book kar do.', 'Abhi hold mat karna jab tak main confirm na karun.'], null, false],
+    ['PW-FF-DECLINED', ['Mujhe service nahi karwani, 28 January dopahar.'], null, false],
+    ['PW-FF-ANGRY', ['This is bloody ridiculous, the bill is wrong again. I will write about you on every review site.'], null, true],
+    ['PW-FF-VERIFIED', ['Please book a service on 28 January afternoon.'], 'S0128A', false],
+  ] as const
+  for (const [id, texts, slot, escalate] of cases) {
+    const before = await mockTickets(page)
+    await attach(page, turns(id, [...texts]))
+    const { run } = await submit(page)
+    const detail = await current(page, run.id)
+    expect(detail.ticket.customer_id).toBe('C0001')
+    expect(detail.ticket.booking.slot_id).toBe(slot)
+    expect(detail.confirmed_slot).toEqual(slot ? { date: '2027-01-28', window: 'afternoon' } : null)
+    expect(detail.ticket.escalation.escalate).toBe(escalate)
+    const after = await mockTickets(page)
+    if (before && after) {
+      expect(after).toHaveLength(before.length + 1)
+      expect(after.at(-1)?.slot_id ?? null).toBe(slot)
+    }
+  }
 })

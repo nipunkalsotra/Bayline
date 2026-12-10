@@ -32,6 +32,8 @@ class Uncertainty(StrEnum):
     UNSUPPORTED_PROPOSAL = "UNSUPPORTED_PROPOSAL"
     UNREADABLE_TRANSCRIPT = "UNREADABLE_TRANSCRIPT"
     AMBIGUOUS_MESSAGE_IDS = "AMBIGUOUS_MESSAGE_IDS"
+    # A requested reservation was held because the lookups could not settle who the customer is.
+    UNRESOLVED_IDENTITY = "UNRESOLVED_IDENTITY"
 
 
 # Uncertainty that changes what a human must do before the case is safe to act on. Competing
@@ -46,8 +48,11 @@ ACTION_CRITICAL = frozenset(
         Uncertainty.CONFLICTING_IDENTITY,
         Uncertainty.UNCONFIRMED_WRITE,
         Uncertainty.AMBIGUOUS_MESSAGE_IDS,
+        Uncertainty.UNRESOLVED_IDENTITY,
     }
 )
+
+IDENTITY_HOLD = "customer identity is not verified"
 
 
 @dataclass(frozen=True)
@@ -75,8 +80,8 @@ def plan_booking(intent: str, slot: SlotState, *, identity_conflict: bool = Fals
     if slot.reference_date is not None and slot.date < slot.reference_date:
         return BookingPlan(requested, False, "awaiting_customer", "requested date has passed")
     if identity_conflict:
-        # Two lookups name different customers: preserve the ask, hold the reservation.
-        return BookingPlan(requested, False, "awaiting_customer", "identity evidence conflicts")
+        # Conflicting or unsettled identity: preserve the ask, hold the reservation.
+        return BookingPlan(requested, False, "awaiting_customer", IDENTITY_HOLD)
     return BookingPlan(requested, True, "booked", f"consent: {slot.consent}")
 
 
@@ -141,6 +146,23 @@ def _unsettled_slot(slot: SlotState) -> Uncertainty:
     # Scheduling was asked for, a time was put in play, and none of it survived into a slot.
     # That is our failure to resolve the request, not a fact about the request.
     return Uncertainty.SLOT_UNDETERMINED
+
+
+def booking_reason(ticket: Ticket, plan: BookingPlan, write_unknown: bool, notes: list[str]) -> str:
+    """One code for the advisor's next step: what was stored, or why nothing was reserved."""
+    if write_unknown or ticket.booking.ticket_id is None:
+        return "write_unconfirmed"  # reconcile first: the write may have committed
+    if ticket.booking.status == "booked":
+        return "reserved"
+    if ticket.booking.status == "not_needed":
+        return "open_ticket"
+    if plan.reason == IDENTITY_HOLD or any("identity unresolved" in note for note in notes):
+        return "identity_unverified"
+    if plan.may_reserve:
+        return "availability_unverified" if "availability unverified" in notes else "slot_unavailable"
+    if plan.reason == "requested date has passed":
+        return "date_passed"
+    return "time_missing" if plan.requested is None else "consent_missing"
 
 
 def should_abstain(reasons: frozenset[str]) -> bool:

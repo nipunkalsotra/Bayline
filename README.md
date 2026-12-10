@@ -149,14 +149,19 @@ POST /process  ->  read thread  ->  resolve fields  ->  decide action  ->  write
   lead and injection rules.
 - **Policy** (`agent/policy.py`) decides what may be reserved. Only a complete, consented slot from a
   customer message authorises a reservation; a dealer offer alone does not. Anything ambiguous or
-  unavailable becomes `awaiting_customer` with the request preserved.
+  unavailable becomes `awaiting_customer` with the request preserved. At the write boundary a slot is only
+  sent to `create_ticket` once identity is settled: one verified customer record, or a customer who cannot
+  be identified and makes no conflicting claim (the contract's null `customer_id`). A name that may be on
+  file, conflicting records, an unanswered lookup or a name we cannot read keeps the requested slot, writes
+  an open ticket and asks for review. A condition attached to the request ("only if", "unless"), a later
+  "don't book yet" that only an explicit go-ahead lifts, or a refusal of the service suspends consent.
 - **Tool client** (`agent/tools.py`) retries transient failures up to four attempts with jittered backoff
   and a 4 s per-attempt timeout, shortened as the deadline approaches. The write carries an
   `Idempotency-Key` derived from the grader's thread ID and a payload frozen before the first attempt, so a
   replay after a timeout or 503 returns the original receipt rather than a second ticket. A definitive
   `409 slot_full` falls back to an open ticket under the same key.
 - **Model** (`agent/llm.py`) is optional and off the hot path. Rules decide everything they can; Groq
-  `openai/gpt-oss-20b` is asked only when a material field is still unresolved, with a strict JSON schema,
+  `qwen/qwen3.8-27b` (the default) is asked only when a material field is still unresolved, with a strict JSON schema,
   SDK retries disabled, a per-thread call cap and evidence verified back against the thread. Reasoning
   models can spend completion tokens on reasoning. `LLM_REASONING_EFFORT` overrides the adapter's
   model-specific default, which is `none` for the selected Groq Qwen model. Without `LLM_API_KEY` the
@@ -170,8 +175,11 @@ Genuine requests elsewhere in the thread remain eligible. The agent never calls 
 ## Evaluation
 
 The root `results.json` records the current candidate on the assignment's 60 labelled development
-threads. The Stage B review records the exposed 200-thread results, tool-state checks, provider usage,
-and safety corrections. [Stage B release review](eval/PHASE5_STAGE_B.md)
+threads. The Candidate F report records the product-acceptance corrections, the exposed 200-thread
+results, an independent 40-thread validation before and after one bounded improvement cycle, the unseen
+40-thread challenge result and the safety correction it prompted, fault injection, browser and container
+checks. [Final generalization report](eval/PHASE5_FINAL_GENERALIZATION.md) ·
+[Stage B release review](eval/PHASE5_STAGE_B.md)
 
 ### Phase 1 baseline
 
@@ -206,8 +214,7 @@ and window, which is exactly the uncertainty the flag is for. The one booking po
 `D052` both need the last seat in `S0118E`, so a sequential run over the shared slot fixture can only
 reserve it once. Per thread the decision is correct.
 
-The root `results.json` is deliberately absent: it is reserved for the measured submission run in a later
-phase, not for this baseline.
+The root `results.json` was added later from the measured release run described above.
 
 ## Layout
 

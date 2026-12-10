@@ -17,8 +17,10 @@ from agent.extraction.conversation import ConsentState, SlotState, resolve_slot
 from agent.extraction.evidence import Clause, Conversation, Evidence, Strength, Temporal
 from agent.llm import Grounded, ModelAdapter, ModelAttempt, ModelUsage
 from agent.policy import (
+    IDENTITY_HOLD,
     Uncertainty,
     assess,
+    booking_reason,
     plan_booking,
     should_abstain,
     ticket_summary,
@@ -59,6 +61,8 @@ class RunTrace:
     confirmed_slot: Slot | None = None
     checked_slot_id: str | None = None
     customer_name: str | None = None
+    identity: ident.IdentityState | None = None
+    booking_reason: str | None = None
     uncertainty: frozenset[str] = frozenset()
     model_questions: frozenset[str] = frozenset()
     model_accepted: tuple[str, ...] = ()
@@ -174,9 +178,12 @@ async def process_thread(
         )
     if identity_evidence.phones or identity_evidence.written_regs or identity_evidence.names:
         with trace.stage("customer_lookup", on_stage):
-            record, conflict, lookup_failed = await _lookup_identity(tools, identity_evidence, trace)
+            record, conflict, identity = await _lookup_identity(tools, identity_evidence, trace)
     else:
-        record, conflict, lookup_failed = None, False, False
+        unread = identity_evidence.unparsed_claim
+        record, conflict = None, False
+        identity = ident.IdentityState.UNRESOLVED if unread else ident.IdentityState.UNREGISTERED
+    trace.identity = identity
 
     with trace.stage("extraction", on_stage):
         trace.customer_name = (record or {}).get("name")
@@ -195,6 +202,7 @@ async def process_thread(
             slot,
             identity_conflict=(
                 conflict
+                or not identity.settled
                 or conversation.ambiguous_ids
                 or unverified_move
                 or (
@@ -209,6 +217,14 @@ async def process_thread(
             slot_id, status = await _reserve(tools, plan, trace)
     else:
         slot_id, status = None, plan.status
+    if plan.reason == IDENTITY_HOLD:
+        semantic_doubt.add(Uncertainty.UNRESOLVED_IDENTITY)
+    # Write boundary: whatever any earlier stage decided, inventory is only reserved for a customer
+    # the lookups settled. Consent, availability or a model proposal cannot stand in for that.
+    if slot_id is not None and not identity.settled:
+        trace.notes.append("reservation withheld at write: customer identity unresolved")
+        slot_id, status = None, "awaiting_customer"
+        semantic_doubt.add(Uncertainty.UNRESOLVED_IDENTITY)
 
     ticket = Ticket(
         thread_id=thread.thread_id,
@@ -246,12 +262,13 @@ async def process_thread(
         trace.notes.append("existing receipt belongs to a different request")
     if ticket.booking.slot_id is not None:
         trace.confirmed_slot = plan.requested
+    trace.booking_reason = booking_reason(ticket, plan, unknown, trace.notes)
     trace.uncertainty = assess(
         slot,
         plan,
         identity_conflict=conflict,
         ambiguous_vehicle=ambiguous_vehicle,
-        lookup_unverified=lookup_failed,
+        lookup_unverified=record is None and not identity.settled,
         write_unknown=unknown,
         extra=frozenset(semantic_doubt),
     )
@@ -427,17 +444,20 @@ def _deadline_date(intent: str, slot: SlotState, conversation: Conversation):
 
 async def _lookup_identity(
     tools: ToolClient, evidence: ident.IdentityEvidence, trace: RunTrace
-) -> tuple[dict | None, bool, bool]:
+) -> tuple[dict | None, bool, ident.IdentityState]:
     """Phone, then an explicit registration, then a unique verified name. Bounded to three calls."""
     queries: list[dict[str, str]] = [{"phone": p} for p in evidence.phones[:1]]
     queries += [{"reg_number": r} for r in reversed(evidence.written_regs)]
     if not evidence.written_regs and len(evidence.spoken_regs) == 1:
         queries += [{"reg_number": evidence.spoken_regs[0]}]
     queries += [{"phone": p} for p in evidence.phones[1:MAX_LOOKUPS]]
-    queries += [{"name": n} for n in evidence.names[:1]]
+    names = list(dict.fromkeys(evidence.names))
+    queries += [{"name": n} for n in names[:2]]
+    queries = queries[:MAX_LOOKUPS]
     records: list[dict] = []
-    failed = False
-    for query in queries[:MAX_LOOKUPS]:
+    failed = ambiguous_name = named_on_file = False
+    unknown_names: list[str] = []
+    for query in queries:
         try:
             record = await tools.customer_lookup(**query)
         except ToolUnavailable as exc:
@@ -447,8 +467,13 @@ async def _lookup_identity(
         if record is None:
             continue
         if "matches" in record:
-            record = ident.unique_name_match(record["matches"], evidence)
+            matches = record["matches"]
+            named_on_file = named_on_file or bool(ident.whole_name_matches(matches, query["name"]))
+            record, ambiguous = ident.resolve_name(matches, query["name"], evidence)
+            ambiguous_name = ambiguous_name or ambiguous
             if record is None:
+                if not matches and ident.FULL_NAME_RE.fullmatch(query["name"]):
+                    unknown_names.append(query["name"])
                 continue
         records.append(record)
         # An explicit registration is the only evidence that can contradict a matched phone.
@@ -459,7 +484,44 @@ async def _lookup_identity(
     canonical, conflict = ident.reconcile(records, evidence)
     if conflict:
         trace.notes.append("identity evidence conflicts between lookups")
-    return canonical, conflict, failed and canonical is None
+    asked = {q["name"] for q in queries if "name" in q}
+    unasked_name = any(name not in asked for name in names)
+    if canonical is None and unknown_names:
+        # A full name nobody carries may still be an existing customer written differently: a
+        # reversed name or a typo in one word. Each word is looked up on its own.
+        name = unknown_names[0]
+        for word in name.split():
+            try:
+                found = await tools.customer_lookup(name=word)
+            except ToolUnavailable as exc:
+                failed = True
+                trace.notes.append(f"lookup unavailable: {type(exc).__name__}")
+                break
+            matches = found.get("matches", []) if found else []
+            # A reversed name or a typo in one word still points at the existing record, and a full
+            # page may hide it beyond the directory's cap: either way the customer may be on file.
+            if any(ident.close_name(str(m.get("name", "")), name) for m in matches) or (
+                len(matches) >= ident.NAME_MATCH_CAP
+            ):
+                named_on_file = True
+                break
+    if canonical is not None:
+        # Any unanswered lookup could have named a different customer for the same evidence.
+        unresolved = conflict or failed
+        state = ident.IdentityState.UNRESOLVED if unresolved else ident.IdentityState.VERIFIED
+    elif conflict or failed or ambiguous_name or unasked_name or named_on_file or evidence.unparsed_claim:
+        # An identity claim we could not resolve: a name already on file, conflicting records, an
+        # unanswered lookup, or a name we could not read. The contract's null customer_id is for a
+        # customer who cannot be identified, not for one who may be somebody on file.
+        if ambiguous_name or named_on_file:
+            trace.notes.append("stated name matches existing customers without a unique match")
+        elif evidence.unparsed_claim:
+            trace.notes.append("the customer stated a name that could not be read")
+        state = ident.IdentityState.UNRESOLVED
+    else:
+        # No identity claim conflicts with a new customer: the ticket carries customer_id null.
+        state = ident.IdentityState.UNREGISTERED
+    return canonical, conflict, state
 
 
 async def _reserve(tools: ToolClient, plan, trace: RunTrace) -> tuple[str | None, str]:

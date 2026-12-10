@@ -72,7 +72,9 @@ REQUEST_MARKER_RE = re.compile(
     r"|लीजिए|लीजिये|दीजिए|दीजिये|कीजिए|कीजिये|चाहिये|रखिए|भेजिए"
     r"|\b(?:lijiye|leejiye|dijiye|deejiye|dijiyega|kijiye|keejiye|rakhiye|bhejiye|lena)\b"
     r"|\bdekh\s?(?:lijiye|lo|lena|le)\b|\bkara\s?(?:do|dena|dijiye)\b"
-    r"|\bdrop\b|\bcome\b|\bcoming\b|\bvisit\b|\bdikhana hai\b|दिखाना है|\bshow kar\w*\b|\barrange\b"
+    # "coming from the engine" is smoke or water moving, not the customer visiting.
+    r"|\bdrop\b|\bcome\b|\bcoming\b(?!\s+(?:from|out)\b)|\bvisit\b"
+    r"|\bdikhana hai\b|दिखाना है|\bshow kar\w*\b|\barrange\b"
     r"|\bdrive (?:in|it in|over|down)\b|\bi'?ll be there\b|\bpahunch\w*\b|\baa rah[ai] hu\b"
 )
 ACCEPT_RE = re.compile(
@@ -128,6 +130,27 @@ DEFERRAL_RE = re.compile(
     r"|\bconfirm (?:tomorrow|after|once)\b|\bcheck (?:first|later)\b"
     r"|\b(?:once|after) (?:i|we) (?:confirm|check|decide)\b|पता कर(?:के)?"
 )
+# A directive not to hold the time yet ("don't block it before I confirm", "hold mat karna",
+# "बुक न करें") suspends authority until the customer asks again.
+NOT_YET_RE = re.compile(
+    # An instruction to us, not a habit of the customer's ("I don't book online usually").
+    r"(?<!\bi )(?<!\bwe )\b(?:don'?t|do not|never)\s+(?:book|reserve)\b"
+    r"|(?<!\bi )(?<!\bwe )\b(?:don'?t|do not|never)\s+hold\b"
+    r"(?!\s+(?:the |my |our )?(?:car|vehicle|gaadi|keys?)\b)"
+    r"|\b(?:don'?t|do not)\s+block\s+(?:it|that|this|the (?:slot|time|date)|a slot|anything)\b"
+    r"|\b(?:don'?t|do not)\s+put (?:me|us|it) down\b"
+    r"|\b(?:don'?t|do not)\s+make (?:the|a|any) (?:booking|reservation|appointment)\b"
+    # "book mat karna", "book na karna"; "app se book nahi ho raha" describes, it does not instruct.
+    r"|\b(?:hold|book|reserve|block)\s+(?:mat\b|(?:na|nahi)\s+kar(?:na|o|ein|en|iye)\b)"
+    r"|(?:बुक|होल्ड|रिज़र्व|रिजर्व)\s*(?:मत|न)\s|मत\s*(?:बुक|होल्ड)"
+)
+# "Tuesday ko book mat karo, Monday subah karo" chooses between days; "don't book Monday until
+# I confirm" still defers.
+NAMED_DAY_RE = re.compile(
+    r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b\d{1,2}(?:st|nd|rd|th)?\b|\bkal\b|\bparso\b"
+    r"|\btomorrow\b|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|कल"
+)
+UNTIL_RE = re.compile(r"\b(?:until|till|before|yet|abhi|jab tak|tak|first)\b|जब तक|अभी|तक|पहले")
 # --- revocation of authority ------------------------------------------------------------------
 # Granting authority is modelled as a positive act; withdrawing it has to be one too, or the
 # authority outlives the instruction that created it. Three structures withdraw it, none of
@@ -166,6 +189,9 @@ AVAILABILITY_ENQUIRY_RE = re.compile(
     r"\bavailab\w*\b|\bkhali\b|खाली|\bwhat (?:slots?|appointments?|times?|days?)\b|\bkab (?:khali|free)\b"
     r"|\bfree hai\b|\bkitne baje\b|\bopen (?:hai|ho|rehta)\b|\bkaunse din\b|\bkon se din\b|\bslots? hai\b"
     r"|\bkya timing\b|\btiming kya\b|\bwhich days\b"
+    # English asks the same yes-no question by inversion, which opens the question:
+    # "is Friday afternoon free?". "My schedule is free on Monday" is a statement.
+    r"|^\W*(?:(?:sir|hi|hello|ok|okay|so|and|also|ji|ma'?am)\W+)?(?:is|are|will)\b[^.!?]{0,30}\b(?:free|open)\b"
 )
 UNAVAILABLE_RE = re.compile(
     r"\bfull\b|\bfully booked\b|\bno slots?\b|\b(?:not|no longer) available\b|\bunavailable\b|\bclosed\b"
@@ -179,6 +205,116 @@ CONDITIONAL_RE = re.compile(
     r"(?:bring|drop|come|visit|book|schedule)\b|\bonly if\b|\bif (?:you|they|the dealer|the workshop) "
     r"(?:do|offer|have|can provide|agree)\b"
 )
+# A condition on the customer's side, anywhere in a clause: "par sirf agar warranty cover kare tab
+# book karna", "provided the insurance covers it", "अगर बीमा में कवर हो तो". Consent only; safety
+# escalation keeps CONDITIONAL_RE, so a conditional phrasing can never hide a hazard.
+_SUBJUNCTIVE = (
+    r"(?<!\S)(?:ho|ho ja[a]?ye|mile|mil ja[a]?ye|aaye|aa ja[a]?ye|kare|kar de|de de|हो|हो जाए|मिले|मिल जाए|आए"
+    r"|आ जाए|करे|कर दे)"
+)
+CONSENT_CONDITION_RE = re.compile(
+    r"\b(?:only if|if|provided(?: that)?|as long as|on condition|subject to|assuming|only when|only once"
+    r"|unless)\b"
+    r"|\bjab tak\b[^.!?]{0,40}\bna(?:hi)?\b|जब तक[^।.!?]{0,40}(?:न|नहीं)"
+    r"|\bonce (?:the|my|our|it|they|he|she|i|we)\b|\bwhen (?:the|my|our|they|he|she)\b"
+    r"|\bagar\b|\btabhi\b|अगर|यदि|बशर्ते|तभी"
+    # A condition placed before its marker: "warranty mein cover ho toh", "बीमा पास हो तो".
+    # Subjunctive only: "kharab hai toh book kar do" gives a reason, not a condition.
+    rf"|{_SUBJUNCTIVE}\s+(?:toh|to|tab|तो|तब)(?!\w)"
+)
+# Conditions that are not prerequisites: availability (the tool checks it), "whether", "even if".
+NON_PREREQUISITE_RE = re.compile(
+    r"\b(?:know|check|see|ask|wonder|tell me|sure|unsure)\s+if\b|\b(?:even|as|what)\s+if\b"
+    # A polite request ("if you could also check the wipers") asks for something; it sets no condition.
+    r"|\bif you (?:could|would|don'?t mind)\b|\bagar aap\b[^.!?]{0,30}\bsak(?:te|ein|en)\b"
+)
+# The words that may stand between the marker and the availability term: the slot, the day and
+# the workshop, never a person ("if my driver is free" is the customer's own prerequisite).
+_SLOT_WORDS = (
+    r"(?:it|it's|its|that|this|the|a|an|any|at|all|slot|slots|time|morning|afternoon|evening|day|date"
+    r"|then|there|is|are|still|workshop|bay|you|your|us|(?:mon|tues|wednes|thurs|fri|satur|sun)day"
+    r"|kal|parso|subah|dopahar|shaam|tomorrow|today|wo|woh|vo|\d\S*|स्लॉट|समय|वह|वो|कल|सुबह|दोपहर|शाम"
+    r"|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|को|का|की)"
+)
+AVAILABILITY_CONDITION_RE = re.compile(
+    # Whitespace-delimited words: Devanagari vowel signs are combining marks, so \w and \b misfire.
+    rf"(?:(?:only|sirf|bas)\s+)?(?:if|agar|अगर|यदि)\s+(?:{_SLOT_WORDS}\s+){{0,4}}?"
+    r"(?:possible|ho sake|हो सके"
+    r"|you (?:can(?!\s+(?:\w+\s+){0,2}(?:price|discount|match|beat|waive|reduce|lower|free))"
+    r"|have (?:a |any )?(?:slot|space|time))"
+    r"|there(?:'s| is) (?:a )?(?:slot|space)|jagah|space|slot|जगह|स्लॉट"
+    # An adjective only states availability as the predicate ("if Monday is free", "agar khali
+    # hai"); "only if the free pickup is included" is a condition about something else.
+    r"|(?:available|availab\w*|free|open|khali|vacant|खाली|उपलब्ध)"
+    r"(?=\s*(?:$|[^\w\s]|(?:hai|ho|h|hain|then|toh|to|tab|book|please|pls|for|on|in|at|that|this|kya"
+    r"|है|हो|तो)\b)))"
+)
+# The restrictive forms that, standing alone in a later clause, attach to the request already made.
+# A condition governs the booking only when the booking is its consequent or it trails the request.
+# "Koi problem ho toh call karna", "if anything else is needed, let me know" and "parts mile toh
+# brake pad bhi badal dena" set conditions for other things and leave the booking alone.
+BOOKING_VOCAB_RE = re.compile(
+    r"\bbook\w*|\breserv\w*|\bschedul\w*|\bslot\b|\bappointment\b|\brakh\w*|\bfix kar\w*|\bgo ahead\b"
+    r"|\bproceed\b|\bconfirm\w*|\bput (?:me|it|us) down\b|बुक|स्लॉट|रख|अपॉइंटमेंट"
+)
+CONTACT_RE = re.compile(
+    r"\b(?:call|message|msg|text|tell|inform|ping|whatsapp|phone|ring|update)\b|\blet (?:me|us) know\b"
+    r"|\bbata\w*\b|\bbol (?:dena|do|dijiye)\b|बता|फोन|कॉल|मैसेज"
+)
+
+
+def consent_conditional(text: str) -> bool:
+    """Whether a clause's request waits on something other than the slot being free."""
+    start = CONDITIONAL_RE.search(text)
+    if start and NON_PREREQUISITE_RE.search(text[max(0, start.start() - 14) : start.start() + 60]):
+        start = None
+    if start and not AVAILABILITY_CONDITION_RE.match(
+        text, start.start() + len(start.group(0)) - len(start.group(0).lstrip())
+    ):
+        return True
+    return unmet_condition(text)
+
+
+POSTPOSED_AVAILABILITY_RE = re.compile(
+    rf"(?:^|\s)(?:{_SLOT_WORDS}\s+){{0,4}}(?:slot|jagah|space|khali|free|open|available|possible|"
+    r"स्लॉट|जगह|खाली|उपलब्ध)\s+(?:\S+\s+)?$"
+)
+
+
+# "Unless" names an exception; one on the dealer's side ("unless you're full", "unless there's a
+# problem on your side") leaves the authorization standing.
+DEALER_SIDE_EXCEPTION_RE = re.compile(
+    r"\s+(?:there(?:'s| is) (?:a |any )?(?:problem|issue|clash)|(?:you|the workshop|it)(?:'re| are| is)"
+    r" (?:full|booked|busy|closed|not available|unavailable|taken)|(?:the )?slot (?:is )?(?:full|taken|gone)"
+    r"|something comes up|you can'?t)"
+)
+POSTPOSED_MARKER_LEAD_RE = re.compile(
+    r"\w*\s*(?:if|agar|अगर|यदि|only|once|when|subject|assuming|provided|as|on|tabhi|तभी|बशर्ते)"
+)
+
+
+def unmet_condition(text: str) -> bool:
+    """A prerequisite the customer attaches to the request, which nothing in the thread establishes."""
+    for match in CONSENT_CONDITION_RE.finditer(text):
+        window = text[max(0, match.start() - 14) : match.start() + 60]
+        if NON_PREREQUISITE_RE.search(window):
+            continue
+        if AVAILABILITY_CONDITION_RE.match(text, match.start()):
+            continue
+        if match.group(0) == "unless" and DEALER_SIDE_EXCEPTION_RE.match(text, match.end()):
+            continue
+        # Postposed marker ("slot khali ho toh"): the condition is the words before it.
+        postposed = not POSTPOSED_MARKER_LEAD_RE.match(match.group(0))
+        if postposed and POSTPOSED_AVAILABILITY_RE.search(
+            text[max(0, match.start() - 50) : match.start()] + " "
+        ):
+            continue
+        if text[match.start() :].lower().startswith("if possible"):
+            continue
+        return True
+    return False
+
+
 EXPLICIT_ACCEPT_RE = re.compile(
     r"\byes\b|\byep\b|\bhaan?\b|हाँ|हां|\bgo ahead\b|\bbook (?:it|that)\b"
     r"|\b(?:that|this) (?:works|suits me)\b|\bworks for me\b|\bkar lo\b|\baccept\b"
@@ -201,6 +337,13 @@ NON_BOOKING_TASK_RE = re.compile(
 )
 TOPIC_CHANGE_RE = re.compile(r"\b(?:also|another|second|separate|different|new)\b|\bdusr[aei]\b|दूसर")
 REPLACEMENT_RE = re.compile(r"\b(?:instead|correction|actually|rather)\b|\bjagah\b|बदल")
+# Making an appointment, as opposed to describing one held: "book my appointment", "mera slot fix
+# kar dijiye", "appointment laga do". A possessive noun governed by one of these is the new booking.
+CREATE_BOOKING_RE = re.compile(
+    r"\bbook\b(?!\s+(?:hai|tha|thi|h|hua|kiya|karaya))|\bbook kar\w*\b|\b(?:schedule|reserve|arrange)\b"
+    r"|\bset (?:up|it up)\b|\bfix kar\w*\b|\blaga\s?(?:do|de|dijiye|dena|dein)\b"
+    r"|बुक\s*कर|लगा\s*(?:दो|दीजिए|दें)"
+)
 EXISTING_BOOKING_RE = re.compile(
     r"\bbooked\b|\bbooking\b|बुक(?:िंग)? है|बुकिंग.{0,40}की है|बुक कराया|\bbuk hai\b"
     r"|मेर[ाीे].{0,24}(?:स्लॉट|अपॉइंटमेंट|बुकिंग)|स्लॉट.{0,22}(?:का है|की है|था|थी)"
@@ -220,8 +363,8 @@ NO_RESERVATION_RE = re.compile(
 )
 WITHDRAW_DIRECTIVE_RE = re.compile(
     r"^(?:(?:please|kindly)\s+)?(?:"
-    r"(?:do not|don'?t)\s+(?:go ahead|proceed|go through)"
-    r"(?:\s+(?:with\s+)?(?:it|that|(?:the|my|our) (?:service |workshop )?"
+    r"(?:do not|don'?t)\s+(?:go ahead|proceed|go through|book|confirm)"
+    r"(?:\s+(?:with\s+)?(?:it|that|anything|(?:the|my|our) (?:service |workshop )?"
     r"(?:booking|appointment|reservation|slot)))?(?:\s+(?:for now|just yet|yet|now|please))?"
     r"|(?:leave|keep)\s+.+?\s+un(?:booked|reserved|scheduled)(?:\s+for now)?"
     r")$"
@@ -229,9 +372,17 @@ WITHDRAW_DIRECTIVE_RE = re.compile(
 CONTINUE_DIRECTIVE_RE = re.compile(
     r"^(?:(?:please|kindly)\s+)?(?:go ahead|proceed)(?:\s+with\s+(?:it|that))?(?:\s+please)?$"
 )
+_I_COME = r"(?:aa(?:u|oo)n?g[ai]|aayenge|aaenge|aa jaung[ai])"
+_I_COME_HI = r"(?:आऊंगा|आऊंगी|आऊँगा|आऊँगी|आएंगे|आएँगे)"
 SELF_COLLECTION_RE = re.compile(
     r"\b(?:come|visit|stop by)\b.{0,45}\b(?:to collect|to pick up)\b"
     r"|\bi(?: will|'ll) (?:collect|pick up) (?:it|my|the)\b"
+    r"|\b(?:i|we) (?:picked|collected) (?:up )?(?:it|my|our|the)\b"
+    # The same visit in Hinglish and Devanagari, in either word order. Only the first person
+    # ("main aaungi", "le jaunga") is a collection; "gaadi lene aa jaiye" asks us for a pickup.
+    rf"|\b(?:gaadi|gadi|car)\s+lene\s+{_I_COME}\b|\b{_I_COME}\s+(?:gaadi|gadi|car)\s+lene\b"
+    r"|\b(?:aake|aakar|aa ke)\s+le\s+ja(?:unga|ungi|enge|aunga|aungi|yenge)\b"
+    rf"|(?:गाडी|गाड़ी|कार)\s+लेने\s+{_I_COME_HI}|{_I_COME_HI}\s+(?:गाडी|गाड़ी|कार)\s+लेने"
 )
 SALES_CONSIDERATION_RE = re.compile(
     r"\b(?:exchange|test drive|accessor\w*|new (?:car|vehicle)|nay[ia] gaadi|extended warranty)\b"
@@ -301,6 +452,7 @@ class SlotState:
 @dataclass
 class _Builder:
     today: Date
+    declined: bool = False
     date: Date | None = None
     window: str | None = None
     consent: ConsentState = ConsentState.NONE
@@ -355,8 +507,10 @@ def resolve_slot(conversation: Conversation) -> SlotState:
         if authority is Authority.DEALER:
             _read_dealer_turn(builder, clauses, spans)
         else:
-            conditional = _conditional_clauses(clauses, conversation.sentences[message.id])
-            _read_customer_turn(builder, clauses, spans, message.phone, conditional)
+            conditional, conditions = _conditional_clauses(
+                clauses, conversation.sentences[message.id], conversation.views[message.id].text
+            )
+            _read_customer_turn(builder, clauses, spans, message.phone, conditional, conditions)
     if (builder.date, builder.window) in builder.unavailable and builder.consent.authorises:
         builder.consent = ConsentState.DEFERRED
     return _freeze(builder)
@@ -506,7 +660,12 @@ def _live_deferral(clause: Clause) -> re.Match[str] | None:
     Negation inside the marker itself ("not sure") is not evidence against it, so only negators
     lying outside the match are considered.
     """
-    for match in DEFERRAL_RE.finditer(clause.text):
+    not_yet = [
+        m
+        for m in NOT_YET_RE.finditer(clause.text)
+        if not NAMED_DAY_RE.search(clause.text) or UNTIL_RE.search(clause.text)
+    ]
+    for match in [*DEFERRAL_RE.finditer(clause.text), *not_yet]:
         outside = replace(
             clause,
             clause_negated=False,
@@ -621,26 +780,124 @@ def _matches_offered_window(
     )
 
 
-def _conditional_clauses(clauses: list[Clause], sentences: tuple[tuple[int, int], ...]) -> set[Clause]:
-    """Keep a booking instruction attached to an unmet condition in the same sentence."""
-    conditional = set()
+POSTPOSED_CONDITION_RE = re.compile(rf"{_SUBJUNCTIVE}\s*$")
+CONNECTIVE_TOH_RE = re.compile(r"\s*(?:toh|to|tab|tabhi|तो|तब|तभी)(?!\w)")
+
+
+def _postposed_condition(clause: Clause, view: str) -> bool:
+    """A clause the splitter cut before its "toh": "warranty mein cover ho | toh"."""
+    return bool(
+        POSTPOSED_CONDITION_RE.search(clause.text)
+        and CONNECTIVE_TOH_RE.match(view, clause.end)
+        and not POSTPOSED_AVAILABILITY_RE.search(" " + clause.text.strip() + " ")
+    )
+
+
+FILLER_RE = re.compile(r"\W*(?:that is|i mean|na|hi|bas|only|bas itna|please|pls|thanks?|ok|okay|ji)?\W*")
+
+
+def _booking_condition(members: list[Clause], index: int, view: str) -> bool:
+    clause = members[index]
+    if clause.clause_past:
+        return False
+    if not (consent_conditional(clause.text) or _postposed_condition(clause, view)):
+        return False
+    if BOOKING_VOCAB_RE.search(clause.text) and not CONTACT_RE.search(clause.text):
+        return True  # "book it if my wife agrees"
+    rest = [m for m in members[index + 1 :] if not FILLER_RE.fullmatch(m.text)]
+    # The consequent: "…toh mujhe call karke book kar dena" still makes the booking wait on the
+    # condition, while "…toh call karna", "…toh best hai" and "…toh brake pad bhi badal dena" set a
+    # condition for something else. A contact step may come before the booking itself.
+    for member in rest:
+        if BOOKING_VOCAB_RE.search(member.text):
+            return True
+        if not CONTACT_RE.search(member.text):
+            return False
+    return not rest and not CONTACT_RE.search(
+        clause.text
+    )  # trails the request: "…, if the warranty covers it"
+
+
+def _conditional_clauses(
+    clauses: list[Clause], sentences: tuple[tuple[int, int], ...], view: str
+) -> tuple[set[Clause], set[Clause]]:
+    """Keep a booking instruction attached to an unmet condition in the same sentence.
+
+    Returns the sentence members held by a condition, and the condition clauses themselves.
+    """
+    conditional: set[Clause] = set()
+    conditions: set[Clause] = set()
     for start, end in sentences:
         members = [clause for clause in clauses if start <= clause.start < end]
-        if any(
-            not clause.injected and not clause.clause_past and CONDITIONAL_RE.search(clause.text)
-            for clause in members
-        ):
+        found = {members[i] for i in range(len(members)) if _booking_condition(members, i, view)}
+        if found:
             conditional.update(members)
-    return conditional
+            conditions.update(found)
+    return conditional, conditions
+
+
+NO_SERVICE_RE = re.compile(
+    r"\bno (?:service|servicing|appointment|booking)\b|\bskip (?:the |my |a )?servic\w*\b"
+    r"|\bno need (?:for|of) (?:a |the |any )?servic\w*\b"
+    r"|\bservice (?:not needed|ki zaroorat nahi)\b"
+    r"|\bservice\s+(?:nahi|mat|na)\s+(?:kara\w*|karwa\w*|karna|karo|kijiye|chahiye)\b"
+    r"|सर्विस\s+(?:नहीं|मत|न)\s+(?:करा|करवा|कर|कीजिए|चाहिए)|सर्विस की (?:जरूरत|ज़रूरत) नहीं"
+)
+
+
+ADD_ON_RE = re.compile(
+    r"\b(?:wash\w*|cleaning|polish\w*|coating|detailing|ac|a/c|alignment|balancing|dry ?clean\w*|interior"
+    r"|vacuum)\b|वॉश|धुलाई|पॉलिश"
+)
+SELF_VISIT_RE = re.compile(
+    r"\baa(?:u|o)n?g[aie]\b|\baayenge\b|\baaenge\b"
+    r"|\b(?:i|we)(?:'ll| will)(?: just| only| simply)? (?:come|drop by|drop in|visit|stop by|pop in)\b"
+    r"|आऊंगा|आऊँगा|आऊंगी|आएंगे"
+)
+
+
+def _declines_service(clause: Clause) -> bool:
+    """A current refusal of the service itself: a negated request whose object is the service.
+
+    Turning down an add-on ("car wash service mat karna") narrows the request, it does not end it.
+    """
+    if clause.temporal is not Temporal.CURRENT or clause.clause_past:
+        return False
+    if not SERVICE_FRAGMENT_RE.search(clause.text) or ADD_ON_RE.search(clause.text):
+        return False
+    if NO_SERVICE_RE.search(clause.text):
+        return True
+    return any(
+        clause.negated(m.start(), m.end()) and not clause.historical(m.start(), m.end())
+        for m in REQUEST_MARKER_RE.finditer(clause.text)
+    )
+
+
+def _asks_for_work(clause: Clause) -> bool:
+    return any(
+        not clause.negated(m.start(), m.end()) and not clause.historical(m.start(), m.end())
+        for m in REQUEST_MARKER_RE.finditer(clause.text)
+    )
 
 
 def _read_customer_turn(
-    builder: _Builder, clauses: list[Clause], spans, phone: str, conditional: set[Clause]
+    builder: _Builder,
+    clauses: list[Clause],
+    spans,
+    phone: str,
+    conditional: set[Clause],
+    conditions: frozenset[Clause] | set[Clause] = frozenset(),
 ) -> None:
     """Carry compatible fragments of an active request and keep authority attached to it."""
     entry_consent = builder.consent
     entry_source = builder.consent_source
     entry_date = builder.date
+    # After "don't book (until…)", or a deferred request that already had its time, a bare "Monday
+    # morning." does not grant authority; an explicit go-ahead does. A deferral of the choice of
+    # time is answered by one.
+    deferred_slot = builder.consent is ConsentState.REJECTED or (
+        builder.consent is ConsentState.DEFERRED and builder.date is not None and builder.window is not None
+    )
     turn_text = " ".join(clause.text for clause in clauses)
     deferrals: list[tuple[Clause, frozenset[str]]] = []
     revocations: list[tuple[Clause, frozenset[str]]] = []
@@ -649,8 +906,37 @@ def _read_customer_turn(
     conflict = False
     keeping_existing = False
     turn_day = builder.today
+    # "Service nahi karwani, Monday subah": the turn turns the service down, and a time it names is
+    # not a request. Another live request in the same turn ("sirf AC check karwana hai") still is.
+    declined = [c for c in clauses if not c.injected and _declines_service(c)]
+    # Coming over to have a look ("sirf gaadi dekhne aaunga") is not a request for work.
+    declines_turn = bool(declined) and not any(
+        c not in declined and not c.injected and _asks_for_work(c) and not SELF_VISIT_RE.search(c.text)
+        for c in clauses
+    )
+    if declines_turn:
+        builder.declined = True
+    elif any(
+        not c.injected
+        and not SELF_VISIT_RE.search(c.text)
+        # A live request, or "haan" to a slot the dealer actually offered; "haan, pakka" to "are you
+        # sure you don't want it?" confirms the refusal.
+        and (_asks_for_work(c) or (builder.proposal[0] is not None and EXPLICIT_ACCEPT_RE.search(c.text)))
+        for c in clauses
+    ):
+        builder.declined = False
     for clause in clauses:
         subject = _subject(clause)
+        if declines_turn:
+            if clause in declined:
+                _clear_request(builder)
+                _clear_proposal(builder)
+                builder.consent = ConsentState.REJECTED
+                accepted = None
+            continue
+        if builder.declined:
+            # After "service nahi karwani", a bare "Monday subah." is not a request for one.
+            continue
         # A clause sharing a sentence with injected text cannot grant authority. An explicit
         # instruction to withhold an existing booking can still remove authority.
         if (
@@ -658,13 +944,20 @@ def _read_customer_turn(
         ) and _explicit_withdrawal(clause):
             revocations.append((clause, subject))
         if clause.injected:
+            # Like a withdrawal, a condition can only remove authority, so untrusted text keeps it.
+            if clause in conditions and builder.consent in _Builder.HOLDS_SLOT:
+                deferrals.append((clause, subject))
             continue
         same_subject = not subject or not builder.subject or bool(subject & builder.subject)
         if clause in conditional:
             marker = CONDITIONAL_RE.search(clause.text)
             directive = clause.text[: marker.start()] if marker else clause.text
             if same_subject and (
-                EXPLICIT_BOOKING_RE.search(clause.text) or CONTINUE_DIRECTIVE_RE.fullmatch(directive.strip())
+                EXPLICIT_BOOKING_RE.search(clause.text)
+                or CONTINUE_DIRECTIVE_RE.fullmatch(directive.strip())
+                # "But only if the pickup is free" restricts the request already in play.
+                # "If you include the free pickup." restricts the request already in play.
+                or (builder.consent in _Builder.HOLDS_SLOT and clause in conditions)
             ):
                 # A conditional amendment to this booking also suspends any existing consent.
                 deferrals.append((clause, subject))
@@ -683,7 +976,7 @@ def _read_customer_turn(
                 revocations.append((clause, subject))
         if (
             clause.temporal is Temporal.HYPOTHETICAL
-            or CONDITIONAL_RE.search(clause.text)
+            or consent_conditional(clause.text)
             or NON_BOOKING_TASK_RE.search(clause.text)
             or SELF_COLLECTION_RE.search(clause.text)
         ):
@@ -716,7 +1009,9 @@ def _read_customer_turn(
 
         if THIS_WEEK_RE.search(clause.text):
             builder.this_week = True
-        names_existing = bool(EXISTING_BOOKING_RE.search(clause.text))
+        names_existing = bool(EXISTING_BOOKING_RE.search(clause.text)) and not CREATE_BOOKING_RE.search(
+            clause.text
+        )
         imperative = bool(IMPERATIVE_RE.search(clause.text))
         request_markers = list(REQUEST_MARKER_RE.finditer(clause.text))
         hits, windows = _candidates(
@@ -862,7 +1157,7 @@ def _read_customer_turn(
             and (
                 request_markers
                 or (dates and windows and _service_fragment(clause))
-                or _slot_dominant(clause, dates, windows)
+                or (_slot_dominant(clause, dates, windows) and not deferred_slot)
                 or (
                     (dates or windows)
                     and (AVAILABLE_SELF_RE.search(clause.text) or ACCEPT_RE.search(clause.text))

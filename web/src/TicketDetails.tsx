@@ -8,7 +8,7 @@ import {
   type CaseDetail, type Destination, type Stage,
 } from './workspace'
 import { type ResolvedEvidence } from './cockpit/evidence'
-import { bookingOutcome, confirmedBooking, escalationCopy, label, needsAttention, nextActions } from './cockpit/presentation'
+import { bookingGuidance, bookingOutcome, confirmedBooking, escalationCopy, label, needsAttention, nextActions, receiptUnknown } from './cockpit/presentation'
 import styles from './Cockpit.module.css'
 
 export type DetailTab = 'Details' | 'Activity'
@@ -131,6 +131,7 @@ function Booking({ detail }: { detail: CaseDetail }) {
   const slot = confirmedBooking(detail)
   const [outcome, tone] = !slot && detail.booking_status === 'booked'
     ? ['Outcome unconfirmed — review required', 'amber'] : bookingOutcome(detail)
+  const guidance = bookingGuidance(detail)
   return <Section title="Booking status" icon={CalendarDays} expanded>
     <p><span className={styles.pill} data-tone={tone}>{outcome}</span></p>
     <dl className={styles.facts}>
@@ -140,7 +141,7 @@ function Booking({ detail }: { detail: CaseDetail }) {
       <Fact name="Service ticket">{detail.receipt_state === 'confirmed' && detail.receipt_id ?
         `Saved · ${detail.receipt_id}` : 'Receipt unavailable'}</Fact>
     </dl>
-    {detail.booking_status === 'awaiting_customer' && <p>A suitable time or customer confirmation is still needed.</p>}
+    {guidance && <p>{guidance}</p>}
     {(detail.intent === 'reschedule' || detail.intent === 'cancel') && <p>Check the original appointment in your dealership system before following up on this request.</p>}
   </Section>
 }
@@ -159,8 +160,10 @@ function Review({ detail, evidence, jump, handoff, pending }: {
       <EvidenceQuotes items={evidence.escalation} jump={jump}
         unavailable={evidence.missing.has('escalation') || !evidence.escalation.length} />
     </>}
-    {detail.ticket.needs_human && !detail.escalated && <p>Review the conversation and confirm unclear details before following up.</p>}
-    {detail.receipt_state === 'unconfirmed' && <p>Check the service ticket outcome before taking further action.</p>}
+    {receiptUnknown(detail)
+      ? <p>Check the service ticket outcome before taking further action.</p>
+      : detail.ticket.needs_human && !detail.escalated &&
+        <p>Review the conversation and confirm unclear details before following up.</p>}
     <Handoff destination="manager" recorded={detail.manager_handoff} handoff={handoff} pending={pending} />
   </Section>
 }
