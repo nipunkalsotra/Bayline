@@ -41,3 +41,43 @@ def test_continuation_cannot_choose_between_multiple_offers():
         "Proceed",
     ])
     assert not slot.authorised
+
+
+def test_prior_enquiry_is_resolved_by_explicit_acceptance():
+    slot = slot_of([
+        "Is Thursday morning available?",
+        {"sender": "dealer", "text": "Thursday morning is available."},
+        "Please proceed",
+    ])
+    assert slot.authorised
+    assert not slot.enquiry_only
+    assert slot.live_options == 0
+
+
+def test_prior_alternatives_are_resolved_by_concrete_selection():
+    slot = slot_of([
+        {"sender": "dealer", "text": "Thursday morning or Friday afternoon is available."},
+        "Please book my service for Friday afternoon.",
+    ])
+    assert slot.authorised
+    assert (slot.date, slot.window) == (date(2027, 1, 15), "afternoon")
+    assert slot.live_options == 0
+
+
+def test_unanswered_enquiry_remains_non_authorizing():
+    slot = slot_of([
+        "Is Thursday morning available?",
+        {"sender": "dealer", "text": "Thursday morning is available."},
+        "I will confirm later.",
+    ])
+    assert not slot.authorised
+    assert slot.enquiry_only
+
+
+def test_unselected_alternatives_remain_non_authorizing():
+    slot = slot_of([
+        {"sender": "dealer", "text": "Thursday morning or Friday afternoon is available."},
+        "I will decide later.",
+    ])
+    assert not slot.authorised
+    assert slot.live_options > 1
