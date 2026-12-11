@@ -1189,7 +1189,11 @@ def _read_customer_turn(
             ):
                 # A temporary hold preserves the requested pair but revokes
                 # consent. A plain rejection still clears the request.
-                if builder.complete() and phone == builder.author_phone and UNTIL_RE.search(clause.text):
+                if (
+                    builder.complete()
+                    and phone == builder.author_phone
+                    and re.search(r"\b(?:yet|until|till|before|jab tak)\b|जब तक", clause.text)
+                ):
                     deferrals.append((clause, subject))
                 else:
                     _clear_request(builder)
