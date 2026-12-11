@@ -1335,6 +1335,24 @@ def _read_customer_turn(
             builder.consent_source = source
             builder.consent = ConsentState.CUSTOMER_REQUESTED
 
+    # An earlier enquiry is not the final decision once this turn grants
+    # authority. A concrete selection also resolves earlier alternatives;
+    # keep unresolved options when either part still depends on old context.
+    if (
+        builder.consent.authorises
+        and builder.complete()
+        and builder.consent_source is not None
+        and builder.consent_source in clauses
+    ):
+        builder.enquiry_only = False
+        if (
+            builder.date_source is not None
+            and builder.window_source is not None
+            and builder.date_source.clause in clauses
+            and builder.window_source.clause in clauses
+        ):
+            _clear_proposal(builder)
+
 
 SERVICE_FRAGMENT_RE = re.compile(r"\bservic\w*\b|सर्विस|\bappointment\b")
 DIRECTIVE_HEADER_RE = re.compile(r"\b(?:instructions?|request|schedule|plan)\b.*:")
