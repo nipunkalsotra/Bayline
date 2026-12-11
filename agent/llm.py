@@ -140,6 +140,8 @@ class Grounded:
 
     rejected: tuple[str, ...]
 
+    context: dict[str, Any] | None = None
+
     def value(self, name: str) -> Any:
         return self.fields.get(name)
 
@@ -196,6 +198,14 @@ class ModelAdapter:
         usage: ModelUsage,
         deadline: Deadline,
     ) -> Grounded | None:
+        if self._settings.llm_routing in {"semantic_d", "semantic_e"}:
+            from agent.semantic_fusion import propose
+
+            return await propose(self, conversation, usage, deadline)
+        if self._settings.llm_routing == "semantic_c":
+            from agent.semantic_context import propose
+
+            return await propose(self, conversation, usage, deadline)
         proposal = await self.infer(render_prompt(conversation, questions), usage, deadline)
         if proposal is None:
             return None
