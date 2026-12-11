@@ -1032,7 +1032,9 @@ def _read_customer_turn(
         )
         if rejecting and builder.proposal_sources:
             _clear_proposal(builder)
-        accept_match = EXPLICIT_ACCEPT_RE.search(clause.text)
+        # A standalone continuation directive can accept the live scheduling offer.
+        # Do not match 'proceed' inside unrelated or qualified instructions.
+        accept_match = EXPLICIT_ACCEPT_RE.search(clause.text) or CONTINUE_DIRECTIVE_RE.fullmatch(clause.text.strip())
         if (
             accept_match
             and same_subject
