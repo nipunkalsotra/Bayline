@@ -10,7 +10,7 @@ from tests.conftest import slot_of
     (["I need to get my car serviced on Monday.",
       {"sender": "dealer", "text": "Morning or afternoon?"},
       "Morning, please."], 18, "morning"),
-    (["Book Tuesday morning.", "Actually, make it Wednesday, same time."],
+    (["Book Tuesday morning.", "Actually, make it next Wednesday, same time."],
      20, "morning"),
     (["Book Friday morning.", "Afternoon would be better."], 15, "afternoon"),
     ([{"sender": "dealer", "text": "Monday morning is available. Tuesday evening is available."},
@@ -53,3 +53,22 @@ def test_unrelated_later_time_does_not_change_slot():
     slot = slot_of(["Book Friday morning.", "Please send the invoice in the afternoon."])
     assert slot.authorised
     assert (slot.date, slot.window) == (date(2027, 1, 15), "morning")
+
+
+def test_same_weekday_correction_without_week_reference_stays_unconfirmed():
+    # Today is Wednesday. Moving a future Tuesday appointment to bare
+    # Wednesday can mean today or the following week; don't silently choose.
+    slot = slot_of(["Book Tuesday morning.", "Actually, make it Wednesday, same time."])
+    assert not slot.authorised
+
+
+def test_earlier_date_change_with_explicit_reference_retains_window():
+    slot = slot_of(["Book Tuesday morning.", "Actually, make it tomorrow, same time."])
+    assert slot.authorised
+    assert (slot.date, slot.window) == (date(2027, 1, 14), "morning")
+
+
+def test_immediate_rejection_does_not_preserve_requested_slot():
+    slot = slot_of(["Book Friday morning.", "Abhi book mat kijiye."])
+    assert not slot.authorised
+    assert not slot.complete
