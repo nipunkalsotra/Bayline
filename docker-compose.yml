@@ -21,7 +21,9 @@ services:
       LLM_PROVIDER: "${LLM_PROVIDER:-groq}"
       LLM_MODEL: "${LLM_MODEL:-qwen/qwen3.8-27b}"
       LLM_API_KEY: "${LLM_API_KEY:-}"
-      LLM_ROUTING: "${LLM_ROUTING:-contextual}"
+      LLM_ROUTING: "${LLM_ROUTING:-semantic_e}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-3.6-flash}"
       LLM_REASONING_EFFORT: "${LLM_REASONING_EFFORT:-}"
       APP_PROFILE: "grading"
     depends_on:

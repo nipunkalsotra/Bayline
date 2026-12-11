@@ -18,7 +18,11 @@ services:
       - key: LLM_REASONING_EFFORT
         value: none
       - key: LLM_ROUTING
-        value: contextual
+        value: semantic_e
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.6-flash
       - key: LLM_MAX_COMPLETION_TOKENS
         value: '600'
       - key: LLM_API_KEY

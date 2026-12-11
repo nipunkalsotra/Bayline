@@ -168,6 +168,7 @@ class ModelAttempt:
     completion_tokens: int | None = None
     reasoning_tokens: int | None = None
     rate_headers: dict[str, str] | None = None
+    provider: str | None = None
 
 
 class ModelAdapter:
@@ -175,6 +176,7 @@ class ModelAdapter:
         self._settings = settings
         self._client = client
         self._provider: GeminiProvider | GroqProvider | None = None
+        self._fallback: GeminiProvider | None = None
         self._gate = asyncio.Semaphore(settings.llm_max_concurrency)
 
     @property
@@ -184,6 +186,19 @@ class ModelAdapter:
     async def aclose(self) -> None:
         if self._provider is not None and self._client is None:
             await self._provider.close()
+
+        if self._fallback is not None:
+            await self._fallback.close()
+
+    def _ensure_fallback(self) -> GeminiProvider:
+        if self._fallback is None:
+            config = self._settings.model_copy(update={
+                "llm_provider": "gemini",
+                "llm_model": self._settings.gemini_model,
+                "llm_api_key": self._settings.gemini_api_key,
+            })
+            self._fallback = GeminiProvider(config)
+        return self._fallback
 
     def _ensure_provider(self) -> GeminiProvider | GroqProvider:
         if self._provider is None:
@@ -229,6 +244,8 @@ class ModelAdapter:
         """Return a locally validated proposal before conversational evidence is adjudicated."""
         if not self.enabled or usage.calls >= self._settings.llm_max_calls_per_thread:
             return None
+        use_fallback = False
+        fallback_enabled = self._settings.provider == "groq" and bool(self._settings.gemini_api_key)
         for attempt in range(2):
             if usage.calls >= self._settings.llm_max_calls_per_thread:
                 return None
@@ -243,7 +260,7 @@ class ModelAdapter:
                     if budget < self._settings.llm_timeout_s:
                         usage.failures.append("deadline")
                         return None
-                    provider = self._ensure_provider()
+                    provider = self._ensure_fallback() if use_fallback else self._ensure_provider()
                     started = monotonic()
                     usage.calls += 1
                     async with asyncio.timeout(self._settings.llm_timeout_s):
@@ -251,9 +268,15 @@ class ModelAdapter:
             except Exception as exc:
                 category, status, code = error_details(exc)
                 if started is not None:
-                    usage.attempts.append(ModelAttempt(category, _elapsed_ms(started), status, code))
+                    usage.attempts.append(ModelAttempt(category, _elapsed_ms(started), status, code, provider="gemini" if use_fallback else self._settings.provider))
                 usage.failures.append(category)
                 log.warning("model attempt failed: %s status=%s code=%s", category, status, code)
+                if attempt == 0 and fallback_enabled and started is not None and (
+                    status == 429 or (status is not None and 500 <= status < 600)
+                    or category in {"TimeoutError", "APIConnectionError", "ConnectError", "ReadError", "RemoteProtocolError", "StructuredGenerationError"}
+                ):
+                    use_fallback = True
+                    continue
                 retry_after = _retry_after_seconds(exc) if status in (None, 429, 503) else None
                 if attempt == 0 and retry_after is not None:
                     if retry_after + self._settings.llm_timeout_s > deadline.remaining_before_write():
@@ -261,7 +284,12 @@ class ModelAdapter:
                     await asyncio.sleep(retry_after)
                     continue
                 return None
-            return _validated_completion(completion, contract, usage, _elapsed_ms(started))
+            result = _validated_completion(completion, contract, usage, _elapsed_ms(started))
+            usage.attempts[-1] = replace(usage.attempts[-1], provider="gemini" if use_fallback else self._settings.provider)
+            if result is None and attempt == 0 and fallback_enabled:
+                use_fallback = True
+                continue
+            return result
         return None
 
 
