@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     llm_model: str = Field(default="qwen/qwen3.8-27b", alias="LLM_MODEL")
     llm_api_key: str = Field(default="", alias="LLM_API_KEY")
 
+    gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+    gemini_model: str = Field(default="gemini-3.6-flash", alias="GEMINI_MODEL")
+
     # One absolute budget per request; the write window is carved out of it.
     request_budget_s: float = Field(default=95.0, alias="REQUEST_BUDGET_S")
     write_reserve_s: float = Field(default=22.0, alias="WRITE_RESERVE_S")

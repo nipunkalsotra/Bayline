@@ -369,6 +369,18 @@ WITHDRAW_DIRECTIVE_RE = re.compile(
     r"|(?:leave|keep)\s+.+?\s+un(?:booked|reserved|scheduled)(?:\s+for now)?"
     r")$"
 )
+# Full-turn references are accepted only against the immediately preceding,
+# independently parsed set of dealer offers.
+ORDINAL_CHOICE_RE = re.compile(
+    r"^(?:the\s+)?(?P<ordinal>first|second|third|fourth|last)\s+(?:one|option|slot)"
+    r"\s+(?:works(?: for me| for us)?|suits me|is fine|is good)(?:\s+please)?[.!]?$"
+    r"|^(?:please\s+)?(?:book|confirm|reserve)\s+(?:the\s+)?"
+    r"(?P<directive_ordinal>first|second|third|fourth|last)\s+(?:one|option|slot)[.!]?$"
+)
+WINDOW_PREFERENCE_RE = re.compile(
+    r"^(?:morning|afternoon|evening)\s+(?:would be better|is better|works(?: for me)?|suits me)"
+    r"(?:\s+please)?[.!]?$"
+)
 CONTINUE_DIRECTIVE_RE = re.compile(
     r"^(?:(?:please|kindly)\s+)?(?:go ahead|proceed)(?:\s+with\s+(?:it|that))?(?:\s+please)?$"
 )
@@ -466,6 +478,7 @@ class _Builder:
     unavailable: set[tuple[Date, str]] = field(default_factory=set)
     proposal: tuple[Date | None, str | None] = (None, None)
     proposal_sources: tuple[SlotSource, SlotSource] | None = None
+    ordered_proposals: tuple[tuple[Date, str, SlotSource, SlotSource], ...] = ()
     proposal_day_explicit: bool = False
     proposal_day_ambiguous: bool = False
     live_options: int = 0
@@ -511,6 +524,7 @@ def resolve_slot(conversation: Conversation) -> SlotState:
                 clauses, conversation.sentences[message.id], conversation.views[message.id].text
             )
             _read_customer_turn(builder, clauses, spans, message.phone, conditional, conditions)
+            builder.ordered_proposals = ()
     if (builder.date, builder.window) in builder.unavailable and builder.consent.authorises:
         builder.consent = ConsentState.DEFERRED
     return _freeze(builder)
@@ -584,6 +598,7 @@ def _clear_request(builder: _Builder) -> None:
 def _clear_proposal(builder: _Builder) -> None:
     builder.proposal = (None, None)
     builder.proposal_sources = None
+    builder.ordered_proposals = ()
     builder.proposal_day_explicit = builder.proposal_day_ambiguous = False
     builder.live_options = 0
 
@@ -720,6 +735,9 @@ def _read_dealer_turn(builder: _Builder, clauses: list[Clause], spans) -> None:
     """Retain only one verifiable offered pair, with the original date and window sources."""
     offered: dict[tuple[Date, str], tuple[SlotSource, SlotSource]] = {}
     explicit_days: set[Date] = set()
+    ordered: list[tuple[Date, str, SlotSource, SlotSource]] = []
+    ordered_valid = True
+    builder.ordered_proposals = ()
     turn_day = builder.today
     for clause in clauses:
         if clause.injected or clause.temporal is not Temporal.CURRENT:
@@ -729,6 +747,7 @@ def _read_dealer_turn(builder: _Builder, clauses: list[Clause], spans) -> None:
             bool(hits and windows) and clause.polarity is Polarity.NEGATED
         )
         if unavailable:
+            ordered_valid = False
             if not hits and builder.proposal[0] is not None and builder.proposal[1] is not None:
                 builder.unavailable.add((builder.proposal[0], builder.proposal[1]))
             for day in {hit.value for hit in _top_dates(hits)} or ({builder.date} if builder.date else set()):
@@ -741,6 +760,35 @@ def _read_dealer_turn(builder: _Builder, clauses: list[Clause], spans) -> None:
             continue
         if not OFFER_RE.search(clause.text) and not _slot_dominant(clause, hits, windows):
             continue
+        top = sorted(_top_dates(hits), key=lambda h: h.start)
+        chronological_windows = sorted(windows, key=lambda h: h.start)
+        if top and chronological_windows:
+            # An ordinal is meaningful only when the source unambiguously
+            # pairs each date with its own following window, in text order.
+            paired = (
+                len(top) == len(chronological_windows)
+                and all(not h.negated and not h.historical for h in top)
+                and all(not w.negated for w in chronological_windows)
+                and (
+                    len(top) == 1
+                    or (
+                        ALTERNATIVE_RE.search(clause.text)
+                        and all(
+                            h.end <= w.start
+                            and (i + 1 == len(top) or w.end <= top[i + 1].start)
+                            for i, (h, w) in enumerate(zip(top, chronological_windows))
+                        )
+                    )
+                )
+            )
+            if paired:
+                ordered.extend(
+                    (h.value, w.value, SlotSource(clause, h.start, h.end),
+                     SlotSource(clause, w.start, w.end))
+                    for h, w in zip(top, chronological_windows)
+                )
+            else:
+                ordered_valid = False
         for hit in _top_dates(hits):
             if hit.tier >= 2:
                 explicit_days.add(hit.value)
@@ -750,6 +798,8 @@ def _read_dealer_turn(builder: _Builder, clauses: list[Clause], spans) -> None:
                     SlotSource(clause, window_hit.start, window_hit.end),
                 )
     if offered:
+        if ordered_valid and len(ordered) > 1 and len({p[:2] for p in ordered}) == len(ordered):
+            builder.ordered_proposals = tuple(ordered)
         builder.live_options = len(offered)
         if len(offered) == 1:
             builder.proposal, builder.proposal_sources = next(iter(offered.items()))
@@ -889,6 +939,33 @@ def _read_customer_turn(
     conditions: frozenset[Clause] | set[Clause] = frozenset(),
 ) -> None:
     """Carry compatible fragments of an active request and keep authority attached to it."""
+    # Resolve only an explicit, standalone positional selection of an
+    # immediately preceding, unambiguous set of offered pairs.
+    if len(clauses) == 1 and builder.ordered_proposals and not conditional and not conditions:
+        clause = clauses[0]
+        choice = ORDINAL_CHOICE_RE.fullmatch(clause.text.strip())
+        if (
+            choice and clause.operative and clause.temporal is Temporal.CURRENT
+            and clause.polarity is Polarity.ASSERTED
+            and not clause.negators and not clause.historical(0, len(clause.text))
+            and builder.consent not in (ConsentState.CANCELLED, ConsentState.REJECTED)
+            and (builder.author_phone is None or builder.author_phone == phone)
+        ):
+            ordinal = choice.group("ordinal") or choice.group("directive_ordinal")
+            index = {"first": 0, "second": 1, "third": 2, "fourth": 3, "last": -1}[ordinal]
+            if -1 <= index < len(builder.ordered_proposals):
+                day, window, ds, ws = builder.ordered_proposals[index]
+                if day > builder.today and day not in builder.rejected and (day, window) not in builder.unavailable:
+                    builder.date, builder.window = day, window
+                    builder.date_source, builder.window_source = ds, ws
+                    builder.consent_source = clause
+                    builder.author_phone = phone
+                    builder.consent = ConsentState.CUSTOMER_ACCEPTED
+                    builder.ambiguous_weekday = False
+                    builder.temporal_named = True
+                    builder.enquiry_only = False
+                    _clear_proposal(builder)
+                    return
     entry_consent = builder.consent
     entry_source = builder.consent_source
     entry_date = builder.date
@@ -1032,7 +1109,9 @@ def _read_customer_turn(
         )
         if rejecting and builder.proposal_sources:
             _clear_proposal(builder)
-        accept_match = EXPLICIT_ACCEPT_RE.search(clause.text)
+        # A standalone continuation directive can accept the live scheduling offer.
+        # Do not match 'proceed' inside unrelated or qualified instructions.
+        accept_match = EXPLICIT_ACCEPT_RE.search(clause.text) or CONTINUE_DIRECTIVE_RE.fullmatch(clause.text.strip())
         if (
             accept_match
             and same_subject
@@ -1108,8 +1187,17 @@ def _read_customer_turn(
                 and negated_directive
                 and same_subject
             ):
-                _clear_request(builder)
-                builder.consent = ConsentState.REJECTED
+                # A temporary hold preserves the requested pair but revokes
+                # consent. A plain rejection still clears the request.
+                if (
+                    builder.complete()
+                    and phone == builder.author_phone
+                    and re.search(r"\b(?:yet|until|till|before|jab tak)\b|जब तक", clause.text)
+                ):
+                    deferrals.append((clause, subject))
+                else:
+                    _clear_request(builder)
+                    builder.consent = ConsentState.REJECTED
             elif (
                 not live_hits
                 and not windows
@@ -1156,6 +1244,13 @@ def _read_customer_turn(
             not withholding
             and (
                 request_markers
+                or (
+                    builder.complete() and builder.consent.authorises
+                    and phone == builder.author_phone and same_subject
+                    and not dates and len(windows) == 1
+                    and clause.temporal is Temporal.CURRENT
+                    and WINDOW_PREFERENCE_RE.fullmatch(clause.text.strip())
+                )
                 or (dates and windows and _service_fragment(clause))
                 or (_slot_dominant(clause, dates, windows) and not deferred_slot)
                 or (
@@ -1332,6 +1427,24 @@ def _read_customer_turn(
         if source is not None:
             builder.consent_source = source
             builder.consent = ConsentState.CUSTOMER_REQUESTED
+
+    # An earlier enquiry is not the final decision once this turn grants
+    # authority. A concrete selection also resolves earlier alternatives;
+    # keep unresolved options when either part still depends on old context.
+    if (
+        builder.consent.authorises
+        and builder.complete()
+        and builder.consent_source is not None
+        and builder.consent_source in clauses
+    ):
+        builder.enquiry_only = False
+        if (
+            builder.date_source is not None
+            and builder.window_source is not None
+            and builder.date_source.clause in clauses
+            and builder.window_source.clause in clauses
+        ):
+            _clear_proposal(builder)
 
 
 SERVICE_FRAGMENT_RE = re.compile(r"\bservic\w*\b|सर्विस|\bappointment\b")

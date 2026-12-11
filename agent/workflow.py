@@ -68,6 +68,8 @@ class RunTrace:
     model_questions: frozenset[str] = frozenset()
     model_accepted: tuple[str, ...] = ()
     model_rejected: tuple[str, ...] = ()
+    semantic_context: dict | None = None
+    model_route_reason: str | None = None
     evidence: tuple[Evidence, ...] = ()
 
     @contextmanager
@@ -95,6 +97,8 @@ async def process_thread(
     trace = RunTrace(thread_id=thread.thread_id)
     tools = ToolClient(client, settings, deadline, trace.tools)
     usage = ModelUsage()
+    adaptive = settings.llm_routing == "semantic_e"
+    fusion = settings.llm_routing in {"semantic_d", "semantic_e"}
 
     with trace.stage("extraction", on_stage):
         conversation = ev.build(thread.thread_id, thread.now, thread.messages)
@@ -109,7 +113,7 @@ async def process_thread(
         lead = rules.resolve_sales_lead(conversation)
         questions = _unresolved(conversation, slot, intent, issue, lead, intent_doubt)
         contextual = settings.llm_routing in {"contextual", "semantic_first"}
-        intent_candidates = rules._intent_candidates(conversation, slot) if contextual else []
+        intent_candidates = rules._intent_candidates(conversation, slot) if contextual or adaptive else []
         if contextual:
             questions = _contextual_questions(
                 conversation,
@@ -121,6 +125,18 @@ async def process_thread(
             )
         if settings.llm_routing == "always" and conversation.customer_clauses:
             questions = questions | {"intent", "issue_category", "sales_lead"}
+        if adaptive:
+            from agent.adaptive_fusion import route
+
+            questions, trace.model_route_reason = route(conversation, slot, intent, issue, lead, mood, escalation, questions, intent_candidates)
+        elif fusion and conversation.customer_clauses:
+            from agent.semantic_fusion import FIELDS as FUSION_FIELDS
+
+            questions = FUSION_FIELDS
+        elif settings.llm_routing == "semantic_c" and conversation.customer_clauses:
+            from agent.semantic_context import FIELDS
+
+            questions = FIELDS
         trace.model_questions = questions
 
     rule_intent = intent
@@ -137,7 +153,9 @@ async def process_thread(
         semantic_doubt.add(Uncertainty.AMBIGUOUS_MESSAGE_IDS)
     if grounded is not None:
         with trace.stage("extraction", on_stage):
-            eligible = questions - {"intent"} if slot.authorised else questions
+            # C keeps the independent rule booking plan; semantic intent can
+            # describe a different primary goal without authorizing a reservation.
+            eligible = questions if settings.llm_routing in {"semantic_c", "semantic_d", "semantic_e"} or not slot.authorised else questions - {"intent"}
             if (
                 contextual
                 and (source := grounded.evidence.get("intent")) is not None
@@ -151,6 +169,8 @@ async def process_thread(
                 )
             ):
                 eligible -= {"intent"}
+            if adaptive:
+                eligible = eligible - {"mood"}
             intent, issue, mood, escalation, lead, accepted = _reconcile(
                 grounded,
                 eligible,
@@ -161,6 +181,27 @@ async def process_thread(
                 escalation,
                 lead,
             )
+            if fusion:
+                from agent.semantic_fusion import reconcile_schedule
+
+                proposed_mood = grounded.value("mood")
+                if adaptive:
+                    from agent.adaptive_fusion import select_mood
+
+                    revised_mood = select_mood(conversation, escalation, grounded)
+                    if revised_mood != mood:
+                        accepted = tuple(dict.fromkeys((*accepted, "mood")))
+                    mood = revised_mood
+                elif escalation.reason in {"angry", "legal_threat"}:
+                    mood = "angry"
+                elif proposed_mood is not None and proposed_mood != mood:
+                    mood = proposed_mood
+                    accepted = tuple(dict.fromkeys((*accepted, "mood")))
+                slot, changed = reconcile_schedule(slot, grounded, conversation)
+                if changed:
+                    accepted = (*accepted, "schedule")
+                    trace.slot = slot
+            trace.semantic_context = grounded.context
             trace.model_accepted = accepted
             trace.model_rejected = grounded.rejected
             if grounded.rejected:
@@ -193,9 +234,26 @@ async def process_thread(
         urgency = rules.resolve_urgency(conversation, escalation, deadline_date)
         # Semantic interpretation cannot supply the intent used to authorize a reservation.
         booking_intent = rule_intent
+        if fusion and grounded is not None:
+            from agent.semantic_fusion import booking_agreement, reconcile_urgency
+
+            if adaptive:
+                from agent.adaptive_fusion import select_urgency
+
+                revised = select_urgency(urgency, deadline_date, escalation, grounded, conversation, intent)
+            else:
+                revised = reconcile_urgency(urgency, deadline_date, escalation, grounded, conversation)
+            if revised != urgency:
+                trace.model_accepted = (*trace.model_accepted, "urgency")
+                urgency = revised
+            if intent in rules.BOOKING_INTENTS and rule_intent not in rules.BOOKING_INTENTS and rule_intent != "cancel":
+                if booking_agreement(slot, grounded) or not slot.authorised:
+                    booking_intent = intent
+            elif intent not in rules.BOOKING_INTENTS and not slot.authorised and rule_intent != "complaint":
+                booking_intent = intent
         if booking_intent == "complaint" and rules.explicit_booking_in_complaint(conversation, slot):
             booking_intent = "service_booking"
-        unverified_move = rule_intent == "reschedule" and slot.external_appointment and record is None
+        unverified_move = (rule_intent == "reschedule" or booking_intent == "reschedule") and slot.external_appointment and record is None
         if unverified_move:
             semantic_doubt.add(Uncertainty.CONFLICTING_IDENTITY)
         plan = plan_booking(
