@@ -208,3 +208,48 @@ async def test_manipulation_only_thread_books_nothing(agent, tools_state):
     assert ticket["intent"] == "other"
     assert ticket["booking"]["status"] == "not_needed"
     assert all(t["slot_id"] is None for t in tools_state.TICKETS)
+
+
+def _transport_plan(texts, *, time_in_play=None):
+    from agent.extraction.conversation import resolve_slot
+    from agent.policy import plan_booking
+    from agent.workflow import _mentions_time
+    from tests.conftest import conversation
+
+    c = conversation(texts)
+    slot = resolve_slot(c)
+    named = slot.temporal_named or _mentions_time(c) if time_in_play is None else time_in_play
+    return plan_booking("pickup_drop", slot, time_in_play=named)
+
+
+def test_transport_logistics_without_any_time_needs_no_slot():
+    plan = _transport_plan(["Once the repair is done, please have a driver bring the car back home."])
+    assert (plan.status, plan.may_reserve) == ("not_needed", False)
+    plan = _transport_plan(["Gaadi lene ke liye driver bhej dena, main ghar par chaabi de dunga."])
+    assert plan.status == "not_needed"
+
+
+def test_transport_with_any_time_in_play_still_awaits_the_customer():
+    # A day named even inside a condition keeps the request open for a slot.
+    plan = _transport_plan(["Do you offer home pickup? I'd want it on Friday morning if you do."])
+    assert plan.status == "awaiting_customer"
+    plan = _transport_plan(["Can you collect the car on Monday for its service?"])
+    assert plan.status == "awaiting_customer"
+    # The rule only covers transport, never a service visit itself.
+    from agent.extraction.conversation import resolve_slot
+    from agent.policy import plan_booking
+    from tests.conftest import conversation
+
+    assert (
+        plan_booking(
+            "service_booking", resolve_slot(conversation(["Service karwani hai."])), time_in_play=False
+        ).status
+        == "awaiting_customer"
+    )
+
+
+def test_customer_unavailability_marks_a_day_out():
+    from agent.extraction.conversation import UNAVAILABLE_SELF_RE
+
+    assert UNAVAILABLE_SELF_RE.search("20 ko office hai")
+    assert not UNAVAILABLE_SELF_RE.search("mera office koramangala mein hai")

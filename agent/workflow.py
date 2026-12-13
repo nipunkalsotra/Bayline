@@ -14,6 +14,7 @@ from agent.extraction import evidence as ev
 from agent.extraction import fields as rules
 from agent.extraction import identity as ident
 from agent.extraction.conversation import ConsentState, SlotState, resolve_slot
+from agent.extraction.dates import bare_numbers_allowed, date_hits, window_hits
 from agent.extraction.evidence import Clause, Conversation, Evidence, Strength, Temporal
 from agent.llm import Grounded, ModelAdapter, ModelAttempt, ModelUsage
 from agent.policy import (
@@ -247,7 +248,7 @@ async def process_thread(
                 trace.model_accepted = (*trace.model_accepted, "urgency")
                 urgency = revised
             if intent in rules.BOOKING_INTENTS and rule_intent not in rules.BOOKING_INTENTS and rule_intent != "cancel":
-                if booking_agreement(slot, grounded) or not slot.authorised:
+                if booking_agreement(slot, grounded, conversation) or not slot.authorised:
                     booking_intent = intent
             elif intent not in rules.BOOKING_INTENTS and not slot.authorised and rule_intent != "complaint":
                 booking_intent = intent
@@ -259,6 +260,7 @@ async def process_thread(
         plan = plan_booking(
             booking_intent,
             slot,
+            time_in_play=slot.temporal_named or _mentions_time(conversation),
             identity_conflict=(
                 conflict
                 or not identity.settled
@@ -498,6 +500,18 @@ def _issue_allowed(intent: str, issue: str) -> bool:
     if intent in ("reschedule", "cancel"):
         return issue != "periodic_service"
     return True
+
+
+def _mentions_time(conversation: Conversation) -> bool:
+    """Any day or window in the customer's own words, whatever its tense, condition or polarity."""
+    for clause in conversation.customer_clauses:
+        spans = conversation.spans[clause.message_id]
+        if window_hits(clause, spans):
+            return True
+        bare = bare_numbers_allowed(clause.text)
+        if date_hits(clause, spans, conversation.today, allow_bare=bare, include_today_weekday=True):
+            return True
+    return False
 
 
 def _deadline_date(intent: str, slot: SlotState, conversation: Conversation):
