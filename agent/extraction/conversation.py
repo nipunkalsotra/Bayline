@@ -108,7 +108,7 @@ ANAPHORIC_DAY_RE = re.compile(
 ALTERNATIVE_RE = re.compile(r"\bor\b|\bya\b|\byaa\b|या|\beither\b|\bkoi bhi\b|\bkoi ek\b|\bany of\b")
 # A day named while explaining when the customer is busy is a constraint, not a booking request.
 UNAVAILABLE_SELF_RE = re.compile(
-    r"\bat work\b|\bin office\b|\boffice (?:mein|me|hu|hoon|rahunga)\b|ऑफिस|\bbusy\b|\bmeeting\b"
+    r"\bat work\b|\bin office\b|\boffice (?:mein|me|hu|hoon|rahunga|hai)\b|ऑफिस|\bbusy\b|\bmeeting\b"
     r"|\bout of (?:town|station|country)\b|\btravel\w*\b|\btour (?:pe|par)\b|\bbahar (?:hu|hoon|ja)\w*\b"
     r"|बाहर (?:हूँ|हूं|जा)|\bnahi aa (?:sakta|sakti|paung|paunga|paungi)\b|नहीं आ (?:सकता|सकती|पाऊं)"
     r"|\bmushkil\b|मुश्किल|\bnot possible\b|\bpossible nahi\b|\bwon'?t work\b|\bdoesn'?t work\b"

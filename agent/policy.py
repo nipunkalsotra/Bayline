@@ -67,12 +67,24 @@ class BookingPlan:
     reason: str
 
 
-def plan_booking(intent: str, slot: SlotState, *, identity_conflict: bool = False) -> BookingPlan:
-    """Only a complete slot the customer themselves asked for or accepted authorises a write."""
+def plan_booking(
+    intent: str, slot: SlotState, *, identity_conflict: bool = False, time_in_play: bool = True
+) -> BookingPlan:
+    """Only a complete slot the customer themselves asked for or accepted authorises a write.
+
+    ``time_in_play`` is False only when the customer's words contain no day or window at all,
+    in any tense, condition or polarity.
+    """
     if intent not in BOOKING_INTENTS:
         return BookingPlan(None, False, "not_needed", "no slot involved")
     if slot.consent is ConsentState.CANCELLED:
         return BookingPlan(None, False, "not_needed", "the request was withdrawn")
+    no_time = not time_in_play and not slot.temporal_named
+    if intent == "pickup_drop" and no_time and slot.consent in _NOTHING_PINNED:
+        # Collection or delivery logistics with no day or time in play at all (returning a car
+        # that is already in the workshop, a driver for a visit that already exists, where to
+        # meet): there is no workshop slot to hold, so nothing is awaited from the customer.
+        return BookingPlan(None, False, "not_needed", "transport logistics, no slot in play")
     requested = Slot(date=slot.date.isoformat(), window=slot.window) if slot.complete else None
     if not slot.consent.authorises:
         # The ask is still reported; only the authority to reserve it is withheld.

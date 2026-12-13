@@ -108,10 +108,13 @@ Bayline was built for the **Trackaroo AI Engineering Internship Round 2** servic
 | **Official Dev-60, current submission** | **1.0000** | **89.35%** | **100% recall** | 59/60 correct booking outcomes |
 | Reserve-40, blind frozen candidate | 0.7547 | 88.77% | 3/5 | 11/13 authorized reservations, 27/27 correctly withheld |
 | Reserve-40, exposed remediation replay | 0.7547 | 89.91%¹ | 5/5 | 11/13 authorized reservations, 27/27 correctly withheld |
+| Sealed Holdout-40, `semantic_e` (Groq) | 1.0000 | 97.27% | 5/5 | 7/9 authorized reservations, 31/31 correctly withheld |
 
 The Dev-60 run used rules-only mode, seed 42, 15% injected tool failures and 1–3 second delays. All 60 tickets were schema-valid and matched the stored receipts and escalation flags, with zero model calls. The official scorer discounts fields when the agent requests human review and the gold label disallows abstention. Nine replay receipts lacked an escalation acknowledgement and took that review path.
 
 The original blind Reserve-40 result blocked the candidate on two mandatory escalation misses. The exposed replay covers the targeted fixes. Fresh independent validation of the corrected candidate remains pending. ¹ The exposed field score is from the initial remediation measurement. The contract-compliant follow-up reconfirmed 5/5 required escalations, 40/40 matching receipts and escalation flags, and the booking counts. [Reserve-40 remediation report](docs/POST_RESERVE40_REMEDIATION.md) · [Earlier generalization results](eval/PHASE5_FINAL_GENERALIZATION.md)
+
+The deployed configuration uses `semantic_e` routing: one Groq reading per thread, cited to the customer's own words, on top of the same rules and booking policy. On the same sealed holdout, rules-only scored intent F1 0.71 and 92.5% fields. A later booking change promotes a model-read slot only when the rules independently find the same date, window and instruction in the customer's final message. It raised E-mode booking accuracy from 0.85 to 0.94 on the exposed design cohorts and from 0.864 to 0.955 on untouched threads, with no unauthorized or wrong-slot reservations. These are synthetic cohorts with no faults. [Booking accuracy evidence](docs/BOOKING_ACCURACY.md)
 
 ## Project notes
 
@@ -120,6 +123,7 @@ The original blind Reserve-40 result blocked the candidate on two mandatory esca
 | Workspace API, developer setup, grading and browser checks | [Operating guide](docs/OPERATING_GUIDE.md) |
 | Landing page, assets, and motion | [Landing implementation](docs/PHASE4A_LANDING.md) |
 | Inbox, evidence, and advisor actions | [Cockpit implementation](docs/PHASE4B_COCKPIT.md) |
+| Booking decisions and their measurements | [Booking accuracy](docs/BOOKING_ACCURACY.md) |
 | Capture script, fixtures, and verification scope | [README media](docs/README_MEDIA.md) |
 | Decisions, starter files, and attribution | [Design decisions](DECISIONS.md) · [Starter kit](STARTER_README.md) · [Attribution](docs/THIRD_PARTY_ATTRIBUTION.md) |
 

@@ -107,8 +107,8 @@ async def test_the_write_boundary_holds_even_if_the_planner_authorises(agent, to
     """Simulate a planner defect: the final invariant must still keep inventory untouched."""
     real = workflow.plan_booking
 
-    def permissive(intent, slot, *, identity_conflict=False):
-        return real(intent, slot, identity_conflict=False)
+    def permissive(intent, slot, *, identity_conflict=False, **kwargs):
+        return real(intent, slot, identity_conflict=False, **kwargs)
 
     monkeypatch.setattr(workflow, "plan_booking", permissive)
     before = booked(tools_state, "S0118M")
